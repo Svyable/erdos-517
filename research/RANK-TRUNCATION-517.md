@@ -42,7 +42,7 @@ Define f by assigning coefficient (8R_{j−1})^{−n} to degree n in D_j∪{L_j}
 
 For 16R_{j−1}≤r≤16R_j the isolated term in stage j has value at least 2^{L_j} on the positive axis. Therefore the lower hyperorder, defined here by liminf log log log M_f(r)/log r, is infinite, since log log L_j≥(j+1)log(16R_j)+O(1). At 2R_j the later stages have tail at most ∑_{n≥N_{j+1}}4^{−n}<1. The earlier and current stages have at most 2N_j+2 terms, each of magnitude at most (2R_j)^{L_j}, so M_f(2R_j)≤(2N_j+3)(2R_j)^{L_j}. Hence ⌈6 log M_f(2R_j)⌉<N_{j+1}, and K_f(⌈6 log M_f(2R_j)⌉)≤2N_j+2≤R_j. The criterion applies with A=1.
 
-This example asserts the value-distribution conclusion by the proved criterion, not by testing a finite jet. It does not show that every Fabry support satisfies the criterion. For broad regular supports such as n_j≈j log j and sufficiently fast growth, the cutoff can contain superpolynomially many terms.
+This example asserts the value-distribution conclusion by the proved criterion, not by testing a finite jet. It does not show that every Fabry support satisfies the criterion. For an explicit barrier to this method, take n_j=⌈j log j⌉ for j≥2, and assign coefficient (log(n_j+e))^(−n_j). This is entire, Fabry, and non-Fejér. For large r there is an exponent n_j in [e^r/2,e^r], since consecutive ratios tend to one. At 2r its term is at least (3/2)^{e^r/2}, so log M_f(2r) ≳ e^r, and K_f(⌈6 log M_f(2r)⌉) ≳ e^r/r. Thus the polynomial support-count hypothesis does not follow from Fabry gaps. This tests the reach of the method, not the value distribution of this example.
 
 ## Source and verification boundary
 
