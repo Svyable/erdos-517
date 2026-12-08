@@ -34,4 +34,13 @@ theorem erdos_517.variants.finite_order {f : ℂ → ℂ} {n : ℕ → ℕ} (hn 
     {x : ℂ | f x = z}.Infinite := by
   sorry
 
+/-- Finite lower order suffices; exact statement from Formal Conjectures PR #9698
+(The Formal Conjectures Authors, Apache-2.0), crediting Sons (1970), Corollary 5. -/
+theorem erdos_517.variants.finite_lower_order {f : ℂ → ℂ} {n : ℕ → ℕ} (hn : HasFabryGaps n)
+    {a : ℕ → ℂ} (ha : ∀ k, a k ≠ 0) (hf : ∀ z, HasSum (fun k => a k * z ^ n k) (f z))
+    (hlower : ∃ ρ : ℝ, 0 < ρ ∧ ∀ R : ℝ, ∃ r : ℝ,
+      1 ≤ r ∧ R ≤ r ∧ ∀ w : ℂ, ‖w‖ = r → ‖f w‖ ≤ Real.exp (r ^ ρ)) (z : ℂ) :
+    {x : ℂ | f x = z}.Infinite := by
+  sorry
+
 end Erdos517
