@@ -4,6 +4,7 @@ on:
     branches:
       - main
       - publication/finite-order-replay
+      - research/finite-lower-order
   workflow_dispatch:
 permissions:
   contents: read

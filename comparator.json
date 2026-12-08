@@ -1,8 +1,17 @@
 {
   "challenge_module": "Challenge",
   "solution_module": "Solution",
-  "theorem_names": ["Erdos517.erdos_517.variants.finite_order"],
-  "definition_names": ["HasFabryGaps"],
-  "permitted_axioms": ["propext", "Quot.sound", "Classical.choice"],
+  "theorem_names": [
+    "Erdos517.erdos_517.variants.finite_order",
+    "Erdos517.erdos_517.variants.finite_lower_order"
+  ],
+  "definition_names": [
+    "HasFabryGaps"
+  ],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ],
   "enable_nanoda": true
 }
