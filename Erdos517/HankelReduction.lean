@@ -34,7 +34,7 @@ theorem logarithmicCoeff_spec (a u : ℕ → K)
 
 theorem coeff_of_formal_logarithmicDerivative (F U : PowerSeries K)
     (hF : PowerSeries.coeff 0 F = 1)
-    (hU : F * U = PowerSeries.derivative K F) :
+    (hU : F * U = PowerSeries.derivative F) :
     ∀ n, logarithmicCoeff (fun j => PowerSeries.coeff j F) n =
       PowerSeries.coeff n U := by
   apply logarithmicCoeff_spec
