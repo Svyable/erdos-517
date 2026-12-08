@@ -2,6 +2,7 @@ module
 
 public import Erdos517.Defs
 public import Mathlib.Analysis.SpecificLimits.Basic
+public import Mathlib.Analysis.PSeries
 
 /-!
 # Fejér gaps have unbounded differences
@@ -57,7 +58,7 @@ theorem gaps_unbounded_of_hasFejerGaps {n : ℕ → ℕ} (hn : StrictMono n)
         have h1 : 1 ≤ n (K + (j + 1)) :=
           le_trans (by omega : 1 ≤ K + (j + 1)) (hn.id_le _)
         exact_mod_cast h1
-      exact inv_le_inv_of_le₀ hpos (by exact_mod_cast hlin (j + 1))
+      exact inv_anti₀ hpos (by exact_mod_cast hlin (j + 1))
     -- But it dominates a scaled harmonic series, contradiction.
     have hle : ∀ j, n K + D * (j + 1) ≤ (n K + D) * (j + 1) := by
       intro j
@@ -74,7 +75,7 @@ theorem gaps_unbounded_of_hasFejerGaps {n : ℕ → ℕ} (hn : StrictMono n)
           = (((n K + D : ℕ) : ℝ) * ((j + 1 : ℕ) : ℝ))⁻¹ := by rw [mul_inv]
         _ = (((n K + D) * (j + 1) : ℕ) : ℝ)⁻¹ := by push_cast; ring
         _ ≤ ((n K + D * (j + 1) : ℕ) : ℝ)⁻¹ :=
-            inv_le_inv_of_le₀ hpos (by exact_mod_cast hle j)
+            inv_anti₀ hpos (by exact_mod_cast hle j)
     have hne : ((n K + D : ℕ) : ℝ) ≠ 0 := by
       exact_mod_cast (by omega : n K + D ≠ 0)
     have hharmonic : Summable (fun j => ((j + 1 : ℕ) : ℝ)⁻¹) := by
@@ -83,7 +84,7 @@ theorem gaps_unbounded_of_hasFejerGaps {n : ℕ → ℕ} (hn : StrictMono n)
     -- Shift the harmonic series back to `∑ 1 / n`, which diverges.
     have hdiv : Summable (fun m : ℕ => (m : ℝ)⁻¹) :=
       (summable_nat_add_iff (f := fun m : ℕ => (m : ℝ)⁻¹) 1).mp hharmonic
-    exact not_summable_one_div_nat (by simpa using hdiv)
+    exact not_summable_natCast_inv (by simpa using hdiv)
 
 end Erdos517.Polya
 
