@@ -2,7 +2,7 @@
 version: "v0.4"
 
 project:
-  name: "Erdős Problem 517, finite-order case: Pólya's theorem on lacunary entire series"
+  name: "Erdős Problem 517, finite-order and finite-lower-order theorems"
   description: >-
     Erdős Problem 517 asks whether an entire function f(z) = Σ a_k z^{n_k}, with every a_k nonzero
     and n_k / k → ∞, takes every complex value infinitely often. The problem is open. This project
@@ -10,6 +10,9 @@ project:
     theorem assumes ‖f z‖ ≤ C exp(‖z‖^ρ) for some natural ρ and concludes that every preimage
     f⁻¹{z} is infinite. The statement uses the Formal Conjectures definition HasFabryGaps and the
     Formal Conjectures shape of erdos_517 with the finite-order hypothesis added.
+    The second checked theorem replaces the global growth bound by a fixed power-exponential
+    bound on a sequence of circles of unbounded radii, the finite-lower-order case attributed
+    to Sons (1970), Corollary 5. It matches Formal Conjectures PR #9698.
   authors:
     - "Sven Hardy Benson"
   license: "Apache-2.0"
@@ -46,6 +49,15 @@ sources:
     license: "unknown"
     author_endorsement: "n/a"
 
+  - title: "An Analogue of a Theorem of W. H. J. Fuchs on Gap Series"
+    authors:
+      - "L. R. Sons"
+    type: "paper"
+    location: "https://doi.org/10.1112/plms/s3-21.3.525"
+    relationship: "independently-proves"
+    note: "Corollary 5 is the literature reference in Formal Conjectures PR #9698. The Lean proof uses a cofinal-circle Cauchy argument and a coefficient recurrence."
+    author_endorsement: "not-contacted"
+
 related_formalizations:
   - id: "https://github.com/google-deepmind/formal-conjectures/blob/main/FormalConjectures/ErdosProblems/517.lean"
     relationship: "other"
@@ -60,8 +72,8 @@ status:
     Formalized: every lacunary entire series of finite order with nonzero coefficients and Fabry
     gaps takes every value infinitely often (Erdos517.erdos_517.variants.finite_order). The
     underlying lemma Erdos517.Polya.infinite_preimage needs only strictly increasing exponents with
-    unbounded differences. Not formalized: the general (infinite-order) case, which is Erdős 517
-    itself and is open; the Fejér-gap case Σ 1/n_k < ∞.
+    unbounded differences. Also formalized: finite lower order (Sons), with a bound on arbitrarily
+    large circles. Not formalized: the unrestricted Erdős 517 or the Fejér-gap case Σ 1/n_k < ∞.
   sorry_count: 0
   sorry_in_definitions: 0
   axioms: ["propext", "Classical.choice", "Quot.sound"]
@@ -81,7 +93,8 @@ automation:
       prompting_notes: "n/a"
   spend_usd: "subscription-based"
   notes: >-
-    The Lean proof is AI-generated. The mathematical result is Pólya's; no novelty is claimed for it.
+    The finite-lower-order proof was written with OpenAI assistant help and checked in Lean.
+    The original finite-order proof was written with Claude Code. The Lean proof is AI-generated. The mathematical result is Pólya's; no novelty is claimed for it.
 
 fidelity:
   divergences: >-
