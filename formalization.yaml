@@ -118,6 +118,11 @@ alignment:
       module: "Challenge"
       status: "proved"
       note: "The main question erdos_517 (no order hypothesis) remains open and is not stated here."
+    - source: "Erdős Problem 517 with f of finite lower order; Sons 1970, Corollary 5 (via Formal Conjectures PR #9698)"
+      lean: "Erdos517.erdos_517.variants.finite_lower_order"
+      module: "Challenge"
+      status: "proved"
+      note: "The main question erdos_517 (no order hypothesis) remains open and is not stated here."
 
 acknowledgements: >-
   The Formal Conjectures authors, for the statement and the definition HasFabryGaps; Mathlib; the
