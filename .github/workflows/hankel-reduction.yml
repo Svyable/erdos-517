@@ -29,5 +29,5 @@ jobs:
           audits = re.findall(r"depends on axioms: \[([^]]*)\]", Path("/tmp/hankel-audit.txt").read_text())
           assert len(audits) == 5, audits
           for a in audits:
-              assert set(a.split(", ")) <= {"propext", "Classical.choice", "Quot.sound"}, a
+              assert {part.strip() for part in a.split(",")} <= {"propext", "Classical.choice", "Quot.sound"}, a
           PY
