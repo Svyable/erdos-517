@@ -23,3 +23,12 @@ Conjectures states as solved but leaves as sorry.
 - `fc-snippet/517-finite-order.md`: the theorem in Formal Conjectures style, to add to
   `FormalConjectures/ErdosProblems/517.lean` once a Palomar entry or proof link exists.
 - `formalization.yaml`: Palomar metadata (validates against schema v0.4).
+
+## Finite-lower-order follow-up
+
+The separate finite-lower-order branch proves the exact theorem proposed in
+Formal Conjectures PR #9698. The proof uses
+maximum modulus, Borel–Carathéodory, Cauchy estimates and the existing
+coefficient recurrence. This is a formalization of the known Sons case,
+not a solution of unrestricted #517. The new proof was written with OpenAI
+assistant help; the original finite-order proof was written with Claude Code.
