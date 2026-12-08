@@ -70,10 +70,13 @@ related_formalizations:
 status:
   scope: >-
     Formalized: every lacunary entire series of finite order with nonzero coefficients and Fabry
-    gaps takes every value infinitely often (Erdos517.erdos_517.variants.finite_order). The
-    underlying lemma Erdos517.Polya.infinite_preimage needs only strictly increasing exponents with
+    gaps takes every value infinitely often (Erdos517.erdos_517.variants.finite_order), and the
+    Fejér + finite-order case (Erdos517.erdos_517.variants.fejer_of_finite_order): Fejér gaps
+    (Σ 1/n_k < ∞) force unbounded differences, so the finite-order case applies. The underlying
+    lemma Erdos517.Polya.infinite_preimage needs only strictly increasing exponents with
     unbounded differences. Also formalized: finite lower order (Sons), with a bound on arbitrarily
-    large circles. Not formalized: the unrestricted Erdős 517 or the Fejér-gap case Σ 1/n_k < ∞.
+    large circles. Not formalized: the general (infinite-order) case, which is Erdős 517 itself
+    and is open; the full Fejér-gap case Σ 1/n_k < ∞ with no growth hypothesis (Biernacki 1928).
   sorry_count: 0
   sorry_in_definitions: 0
   axioms: ["propext", "Classical.choice", "Quot.sound"]
@@ -118,6 +121,11 @@ alignment:
       module: "Challenge"
       status: "proved"
       note: "The main question erdos_517 (no order hypothesis) remains open and is not stated here."
+    - source: "Erdős Problem 517, Fejér-gap variant with f of finite order; Biernacki 1928 (sub-case)"
+      lean: "Erdos517.erdos_517.variants.fejer_of_finite_order"
+      module: "Challenge"
+      status: "proved"
+      note: "Reduction only: Fejér gaps force unbounded differences, then the finite-order case applies. The full Fejér variant (no growth hypothesis) is not proved here."
 
 acknowledgements: >-
   The Formal Conjectures authors, for the statement and the definition HasFabryGaps; Mathlib; the

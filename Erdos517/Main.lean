@@ -4,6 +4,7 @@ public import Erdos517.Identity
 public import Erdos517.Factor
 public import Erdos517.Order
 public import Erdos517.Defs
+public import Erdos517.Fejer
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 
 /-!
@@ -164,5 +165,17 @@ theorem erdos_517.variants.finite_order {f : ℂ → ℂ} {n : ℕ → ℕ} (hn 
     (hord : ∃ (ρ : ℕ) (C : ℝ), ∀ z, ‖f z‖ ≤ C * Real.exp (‖z‖ ^ ρ)) (z : ℂ) :
     {x : ℂ | f x = z}.Infinite :=
   Polya.infinite_preimage hn.1 (Polya.gaps_unbounded_of_hasFabryGaps hn.1 hn.2) ha hf hord z
+
+/-- **Erdős 517, Fejér + finite-order case (reduction).** If `f(z) = ∑ aₖ z^{nₖ}` is entire
+with every `aₖ ≠ 0`, `n` has Fejér gaps (`∑ 1 / nₖ < ∞`) and `f` has finite order, then `f`
+takes every value infinitely often. This is a reduction: Fejér gaps force unbounded
+differences (one elementary lemma, `Erdos517.Polya.gaps_unbounded_of_hasFejerGaps`), and
+the finite-order case is Pólya 1929. The full Fejér variant (no growth hypothesis) is
+Biernacki 1928 and is NOT proved here. -/
+theorem erdos_517.variants.fejer_of_finite_order {f : ℂ → ℂ} {n : ℕ → ℕ} (hn : HasFejerGaps n)
+    {a : ℕ → ℂ} (ha : ∀ k, a k ≠ 0) (hf : ∀ z, HasSum (fun k => a k * z ^ n k) (f z))
+    (hord : ∃ (ρ : ℕ) (C : ℝ), ∀ z, ‖f z‖ ≤ C * Real.exp (‖z‖ ^ ρ)) (z : ℂ) :
+    {x : ℂ | f x = z}.Infinite :=
+  Polya.infinite_preimage hn.1 (Polya.gaps_unbounded_of_hasFejerGaps hn.1 hn.2) ha hf hord z
 
 end Erdos517
