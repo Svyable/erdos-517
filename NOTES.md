@@ -15,12 +15,11 @@ exponents with unbounded differences `n_{k+1} − n_k`, not Fabry gaps.
 in Formal Conjectures. Also not done here: the Fejér-gap variant (`Σ 1/nₖ < ∞`), which Formal
 Conjectures states as solved but leaves as sorry.
 
-**Not checked by us:** Pólya's paper itself (we cite it through later literature); comparator has
-not been run on this repository yet.
+**Not checked by us:** Pólya's paper itself (we cite it through later literature); the publication branch queues a fresh Comparator replay. A configured job is not a passing receipt.
 
 ## Files
 - `Challenge.lean`: the statement with sorry, and `HasFabryGaps` copied verbatim from Formal Conjectures.
 - `Solution.lean` → `Erdos517/*.lean`: the proof (Recurrence, Coeff, Order, Factor, Identity, Main).
-- `fc-snippet/517-finite-order.lean`: the theorem in Formal Conjectures style, to add to
+- `fc-snippet/517-finite-order.md`: the theorem in Formal Conjectures style, to add to
   `FormalConjectures/ErdosProblems/517.lean` once a Palomar entry or proof link exists.
 - `formalization.yaml`: Palomar metadata (validates against schema v0.4).

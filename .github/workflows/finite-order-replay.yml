@@ -1,0 +1,59 @@
+name: Finite-order theorem replay
+on:
+  push:
+    branches:
+      - main
+      - publication/finite-order-replay
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Check submitted Lean source layout
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import subprocess
+          for entry in subprocess.check_output(["git", "ls-files", "-z"]).decode().split("\0"):
+              if not entry.endswith(".lean") or ".lake" in Path(entry).parts:
+                  continue
+              p = Path(entry)
+              assert not p.is_symlink(), entry
+              raw = p.read_bytes()
+              lines = raw.splitlines()
+              assert len(lines) <= 10000, entry
+              assert p.name == "lakefile.lean" or lines[0] == b"module", entry
+              if entry == "Challenge.lean":
+                  assert len(lines) <= 1000 and len(raw) <= 100 * 1024, entry
+          PY
+      - uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
+        with:
+          build: false
+      - name: Enable Comparator sandbox
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Replay with Lean, NanoDa and con-ron
+        run: |
+          prefix=$(lean --print-prefix)
+          config=$(mktemp)
+          trap 'rm -f "$config"' EXIT
+          python3 - "$prefix" "$config" <<'PY'
+          from pathlib import Path
+          import json, sys
+          prefix, config = sys.argv[1:]
+          cfg = json.loads(Path("comparator.json").read_text())
+          cfg.pop("enable_nanoda", None)
+          cfg["external_kernels"] = {"nanoda": [prefix + "/bin/nanoda_bin"],
+                                     "con-ron": [prefix + "/bin/con-ron"]}
+          Path(config).write_text(json.dumps(cfg) + "\n")
+          PY
+          lake exe cache get
+          lake comparator --config "$config"
