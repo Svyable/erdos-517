@@ -20,13 +20,18 @@ jobs:
       - name: Check recurrence proofs and axiom reports
         run: |
           set -euo pipefail
-          lake exe cache get $(awk '/^public import /{ print $3 }' Erdos517/GapRecurrence.lean)
+          lake exe cache get $(awk '/^public import /{ print $3 }' Erdos517/GapRecurrence.lean Erdos517/SpectralGap.lean | sort -u)
           lake env lean -DwarningAsError=true Erdos517/GapRecurrence.lean | tee /tmp/recurrence-audit.txt
+          lake env lean -DwarningAsError=true Erdos517/SpectralGap.lean | tee /tmp/spectral-audit.txt
+          python3 research/distinct-fiber-gap-bound/spectral-gap-check.py
           python3 - <<'PY'
           from pathlib import Path
           import re
-          audits = re.findall(r"depends on axioms: \[([^]]*)\]", Path("/tmp/recurrence-audit.txt").read_text())
-          assert len(audits) == 10, audits
-          for audit in audits:
-              assert set(audit.split(", ")) <= {"propext", "Classical.choice", "Quot.sound"}, audit
+          def audit_file(path, count):
+              audits = re.findall(r"depends on axioms: \[([^]]*)\]", Path(path).read_text())
+              assert len(audits) == count, audits
+              for audit in audits:
+                  assert set(audit.split(", ")) <= {"propext", "Classical.choice", "Quot.sound"}, audit
+          audit_file("/tmp/recurrence-audit.txt", 10)
+          audit_file("/tmp/spectral-audit.txt", 5)
           PY
