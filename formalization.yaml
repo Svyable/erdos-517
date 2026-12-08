@@ -1,0 +1,111 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+version: "v0.4"
+
+project:
+  name: "Erdős Problem 517, finite-order case: Pólya's theorem on lacunary entire series"
+  description: >-
+    Erdős Problem 517 asks whether an entire function f(z) = Σ a_k z^{n_k}, with every a_k nonzero
+    and n_k / k → ∞, takes every complex value infinitely often. The problem is open. This project
+    proves in Lean the case where f has finite order, which is a theorem of Pólya (1929): the Lean
+    theorem assumes ‖f z‖ ≤ C exp(‖z‖^ρ) for some natural ρ and concludes that every preimage
+    f⁻¹{z} is infinite. The statement uses the Formal Conjectures definition HasFabryGaps and the
+    Formal Conjectures shape of erdos_517 with the finite-order hypothesis added.
+  authors:
+    - "Sven Hardy Benson"
+  license: "Apache-2.0"
+  responsible_maintainers:
+    - "Sven Hardy Benson"
+
+classification:
+  arxiv: ["math.CV"]
+  msc2020: ["30D20", "30B10", "30D15"]
+
+sources:
+  - title: "Untersuchungen über Lücken und Singularitäten von Potenzreihen"
+    authors:
+      - "George Pólya"
+    type: "paper"
+    location: "Math. Z. 29 (1929), 549-640"
+    relationship: "independently-proves"
+    note: >-
+      The theorem formalised here is attributed to this paper by later literature (Erdős and
+      Macintyre, "Integral functions with gap power series", 1951, develop a remark from it). The
+      submitter has not read Pólya's paper; the Lean proof was written without it. If f − w had
+      finitely many zeros, factoring them out and taking an entire logarithm gives f − w = P e^Q
+      with P a nonzero polynomial, and finite order forces Q to be a polynomial. Then f satisfies a
+      first-order linear differential equation with polynomial coefficients, whose coefficient
+      recurrence rules out arbitrarily long runs of zero Taylor coefficients followed by a nonzero
+      one, contradicting the unbounded gaps.
+    license: "unknown"
+    author_endorsement: "n/a"
+  - title: "Erdős Problem 517"
+    type: "other"
+    location: "https://www.erdosproblems.com/517"
+    relationship: "background"
+    note: "The problem as listed on the Erdős problems site, where it is marked open."
+    license: "unknown"
+    author_endorsement: "n/a"
+
+related_formalizations:
+  - id: "https://github.com/google-deepmind/formal-conjectures/blob/main/FormalConjectures/ErdosProblems/517.lean"
+    relationship: "other"
+    note: >-
+      The Formal Conjectures statement of Erdős 517 (open) and its Fejér-gap variant (stated, not
+      proved there). HasFabryGaps in Challenge.lean is copied verbatim from Formal Conjectures
+      (FormalConjecturesForMathlib/Analysis/HasGaps.lean, Apache-2.0). The theorem here is
+      erdos_517 with one extra hypothesis, finite order; it does not prove erdos_517.
+
+status:
+  scope: >-
+    Formalized: every lacunary entire series of finite order with nonzero coefficients and Fabry
+    gaps takes every value infinitely often (Erdos517.erdos_517.variants.finite_order). The
+    underlying lemma Erdos517.Polya.infinite_preimage needs only strictly increasing exponents with
+    unbounded differences. Not formalized: the general (infinite-order) case, which is Erdős 517
+    itself and is open; the Fejér-gap case Σ 1/n_k < ∞.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: ["propext", "Classical.choice", "Quot.sound"]
+
+automation:
+  methods:
+    - method: "agent"
+      models: ["Claude Opus 5.5 (Anthropic)"]
+      framework: "Claude Code"
+      tool_setup: >-
+        A Claude Code agent, directed by the maintainer, chose the proof route, wrote the Lean
+        files against Mathlib v4.35.0-rc2, compiled them and wrote the metadata.
+      cost:
+        wall_time: "unknown"
+        spend_usd: "subscription-based"
+        hardware: "cloud container"
+      prompting_notes: "n/a"
+  spend_usd: "subscription-based"
+  notes: >-
+    The Lean proof is AI-generated. The mathematical result is Pólya's; no novelty is claimed for it.
+
+fidelity:
+  divergences: >-
+    Finite order is stated as the existence of a natural ρ and a real C with ‖f z‖ ≤ C exp(‖z‖^ρ)
+    for all z. This is equivalent to the usual definition, since ‖z‖^σ ≤ 1 + ‖z‖^⌈σ⌉. Entireness is
+    not assumed separately: it follows from the series converging at every z. Otherwise the
+    statement is the Formal Conjectures erdos_517 statement.
+
+review:
+  status: "self-assessed"
+  notes: >-
+    The proof is checked by the Lean kernel; #print axioms on
+    Erdos517.erdos_517.variants.finite_order gives only propext, Classical.choice and Quot.sound.
+    No human has reviewed the Lean proof for this submission.
+
+alignment:
+  namespace: "Erdos517"
+  statements:
+    - source: "Erdős Problem 517 with f of finite order; Pólya 1929"
+      lean: "Erdos517.erdos_517.variants.finite_order"
+      module: "Challenge"
+      status: "proved"
+      note: "The main question erdos_517 (no order hypothesis) remains open and is not stated here."
+
+acknowledgements: >-
+  The Formal Conjectures authors, for the statement and the definition HasFabryGaps; Mathlib; the
+  Erdős problems site and its contributors.

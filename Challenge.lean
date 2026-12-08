@@ -1,0 +1,37 @@
+module
+
+public import Mathlib.Analysis.SpecificLimits.Basic
+public import Mathlib.Analysis.SpecialFunctions.Exp
+public import Mathlib.Analysis.Complex.Basic
+
+/-!
+# Erdős Problem 517, finite-order case: the statement
+
+Erdős Problem 517 asks whether an entire function `f(z) = ∑ aₖ z^{nₖ}` with every `aₖ ≠ 0` and
+`nₖ / k → ∞` (Fabry gaps) takes every value infinitely often. It is open. The statement below adds
+the hypothesis that `f` has finite order, stated as `‖f z‖ ≤ C exp (‖z‖ ^ ρ)` for a natural `ρ`;
+under that hypothesis the answer is yes (Pólya, Math. Z. 29 (1929)).
+
+`HasFabryGaps` and the shape of the statement are copied from Formal Conjectures
+(`FormalConjecturesForMathlib/Analysis/HasGaps.lean` and `FormalConjectures/ErdosProblems/517.lean`,
+Apache-2.0, The Formal Conjectures Authors); only the finite-order hypothesis `hord` is new.
+-/
+
+@[expose] public section
+
+open Set Filter Topology
+
+/-- A sequence of natural numbers `n₀ < n₁ < ...` is said to have Fabry gaps if `nₖ / k → ∞`.
+This is the terminology adopted in [Wa01] and some other sources. -/
+def HasFabryGaps (n : ℕ → ℕ) : Prop := StrictMono n ∧ Tendsto (fun k => n k / (k : ℝ)) atTop atTop
+
+namespace Erdos517
+
+/-- **Erdős 517, finite-order case (Pólya 1929).** -/
+theorem erdos_517.variants.finite_order {f : ℂ → ℂ} {n : ℕ → ℕ} (hn : HasFabryGaps n)
+    {a : ℕ → ℂ} (ha : ∀ k, a k ≠ 0) (hf : ∀ z, HasSum (fun k => a k * z ^ n k) (f z))
+    (hord : ∃ (ρ : ℕ) (C : ℝ), ∀ z, ‖f z‖ ≤ C * Real.exp (‖z‖ ^ ρ)) (z : ℂ) :
+    {x : ℂ | f x = z}.Infinite := by
+  sorry
+
+end Erdos517
