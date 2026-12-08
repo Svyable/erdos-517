@@ -15,7 +15,8 @@ theorem shiftedJetPreserved {R : Type*} [CommRing R] (p q : R[X]) (a : R)
   obtain ⟨s, hs⟩ := h
   have hz : ((p - q).comp (X + C a)).coeff n = 0 := by
     rw [hs, mul_comp, pow_comp, sub_comp, X_comp, C_comp, add_sub_cancel_right,
-      coeff_X_pow_mul', if_neg (Nat.not_le.mpr hn)]
+      coeff_X_pow_mul']
+    simp [Nat.not_le.mpr hn]
   rwa [sub_comp, coeff_sub, sub_eq_zero] at hz
 
 /-- A common prefix blocker yields the same sparse-count bound at every center. -/
