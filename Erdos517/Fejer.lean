@@ -84,7 +84,7 @@ theorem gaps_unbounded_of_hasFejerGaps {n : ℕ → ℕ} (hn : StrictMono n)
     -- Shift the harmonic series back to `∑ 1 / n`, which diverges.
     have hdiv : Summable (fun m : ℕ => (m : ℝ)⁻¹) :=
       (summable_nat_add_iff (f := fun m : ℕ => (m : ℝ)⁻¹) 1).mp hharmonic
-    exact not_summable_natCast_inv (by simpa using hdiv)
+    exact Real.not_summable_natCast_inv (by simpa using hdiv)
 
 end Erdos517.Polya
 
