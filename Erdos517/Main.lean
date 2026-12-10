@@ -171,7 +171,8 @@ with every `aₖ ≠ 0`, `n` has Fejér gaps (`∑ 1 / nₖ < ∞`) and `f` has 
 takes every value infinitely often. This is a reduction: Fejér gaps force unbounded
 differences (one elementary lemma, `Erdos517.Polya.gaps_unbounded_of_hasFejerGaps`), and
 the finite-order case is Pólya 1929. The full Fejér variant (no growth hypothesis) is
-Biernacki 1928 and is NOT proved here. -/
+Biernacki 1928 and is now proved unconditionally as `erdos_517.variants.fejer`
+(`Erdos517/Biernacki.lean`). -/
 theorem erdos_517.variants.fejer_of_finite_order {f : ℂ → ℂ} {n : ℕ → ℕ} (hn : HasFejerGaps n)
     {a : ℕ → ℂ} (ha : ∀ k, a k ≠ 0) (hf : ∀ z, HasSum (fun k => a k * z ^ n k) (f z))
     (hord : ∃ (ρ : ℕ) (C : ℝ), ∀ z, ‖f z‖ ≤ C * Real.exp (‖z‖ ^ ρ)) (z : ℂ) :
