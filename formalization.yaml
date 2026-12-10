@@ -2,17 +2,16 @@
 version: "v0.4"
 
 project:
-  name: "Erdős Problem 517, finite-order and finite-lower-order theorems"
+  name: "Erdős Problem 517, Fejér-gap variant (Biernacki 1928)"
   description: >-
     Erdős Problem 517 asks whether an entire function f(z) = Σ a_k z^{n_k}, with every a_k nonzero
     and n_k / k → ∞, takes every complex value infinitely often. The problem is open. This project
-    proves in Lean the case where f has finite order, which is a theorem of Pólya (1929): the Lean
-    theorem assumes ‖f z‖ ≤ C exp(‖z‖^ρ) for some natural ρ and concludes that every preimage
-    f⁻¹{z} is infinite. The statement uses the Formal Conjectures definition HasFabryGaps and the
-    Formal Conjectures shape of erdos_517 with the finite-order hypothesis added.
-    The second checked theorem replaces the global growth bound by a fixed power-exponential
-    bound on a sequence of circles of unbounded radii, the finite-lower-order case attributed
-    to Sons (1970), Corollary 5. It matches Formal Conjectures PR #9698.
+    proves in Lean the Fejér-gap variant: if Σ 1/n_k < ∞ then f takes every value infinitely
+    often, with no growth hypothesis on f. This is the classical theorem of Biernacki (1928),
+    formalized here in Lean for the first time. The statement is the Formal Conjectures
+    erdos_517.variants.fejer statement verbatim, using the Formal Conjectures definition
+    HasFejerGaps. The Lean proof is AI-generated; the mathematical result is Biernacki's.
+    No novelty is claimed for the mathematics.
   authors:
     - "Sven Hardy Benson"
   license: "Apache-2.0"
@@ -24,21 +23,20 @@ classification:
   msc2020: ["30D20", "30B10", "30D15"]
 
 sources:
-  - title: "Untersuchungen über Lücken und Singularitäten von Potenzreihen"
+  - title: "Sur les équations algébriques contenant des paramètres arbitraires"
     authors:
-      - "George Pólya"
+      - "Miécislas Biernacki"
     type: "paper"
-    location: "Math. Z. 29 (1929), 549-640"
+    location: "Bull. Sci. Math. 52 (1928), 145"
     relationship: "independently-proves"
     note: >-
-      The theorem formalised here is attributed to this paper by later literature (Erdős and
-      Macintyre, "Integral functions with gap power series", 1951, develop a remark from it). The
-      submitter has not read Pólya's paper; the Lean proof was written without it. If f − w had
-      finitely many zeros, factoring them out and taking an entire logarithm gives f − w = P e^Q
-      with P a nonzero polynomial, and finite order forces Q to be a polynomial. Then f satisfies a
-      first-order linear differential equation with polynomial coefficients, whose coefficient
-      recurrence rules out arbitrarily long runs of zero Taylor coefficients followed by a nonzero
-      one, contradicting the unbounded gaps.
+      The Fejér-gap theorem formalised here is proved in this paper, as cited by Formal
+      Conjectures (ErdosProblems/517.lean, [Bi28]). The Lean proof was written without the
+      paper: suppose f − w has finitely many zeros, factor it as Q * E with Q polynomial and
+      E zero-free, and combine a root-escape bound for Taylor sections of f − w (at least
+      D* + 1 roots inside any large disc) with polynomial Rouché (exactly deg Q roots inside),
+      a contradiction since deg Q < D* + 1. The root-escape bound goes through a sharp Mahler
+      derivative inequality and a one-step elimination contraction.
     license: "unknown"
     author_endorsement: "n/a"
   - title: "Erdős Problem 517"
@@ -49,34 +47,26 @@ sources:
     license: "unknown"
     author_endorsement: "n/a"
 
-  - title: "An Analogue of a Theorem of W. H. J. Fuchs on Gap Series"
-    authors:
-      - "L. R. Sons"
-    type: "paper"
-    location: "https://doi.org/10.1112/plms/s3-21.3.525"
-    relationship: "independently-proves"
-    note: "Corollary 5 is the literature reference in Formal Conjectures PR #9698. The Lean proof uses a cofinal-circle Cauchy argument and a coefficient recurrence."
-    author_endorsement: "not-contacted"
-
 related_formalizations:
   - id: "https://github.com/google-deepmind/formal-conjectures/blob/main/FormalConjectures/ErdosProblems/517.lean"
     relationship: "other"
     note: >-
-      The Formal Conjectures statement of Erdős 517 (open) and its Fejér-gap variant (stated, not
-      proved there). HasFabryGaps in Challenge.lean is copied verbatim from Formal Conjectures
+      The Formal Conjectures statement of Erdős 517 (open) and its Fejér-gap variant
+      (erdos_517.variants.fejer, stated, not proved there). HasFabryGaps and HasFejerGaps in
+      Challenge.lean are copied verbatim from Formal Conjectures
       (FormalConjecturesForMathlib/Analysis/HasGaps.lean, Apache-2.0). The theorem here is
-      erdos_517 with one extra hypothesis, finite order; it does not prove erdos_517.
+      exactly that Fejér-gap variant; it does not prove erdos_517.
 
 status:
   scope: >-
-    Formalized: every lacunary entire series of finite order with nonzero coefficients and Fabry
-    gaps takes every value infinitely often (Erdos517.erdos_517.variants.finite_order), and the
-    Fejér + finite-order case (Erdos517.erdos_517.variants.fejer_of_finite_order): Fejér gaps
-    (Σ 1/n_k < ∞) force unbounded differences, so the finite-order case applies. The underlying
-    lemma Erdos517.Polya.infinite_preimage needs only strictly increasing exponents with
-    unbounded differences. Also formalized: finite lower order (Sons), with a bound on arbitrarily
-    large circles. Not formalized: the general (infinite-order) case, which is Erdős 517 itself
-    and is open; the full Fejér-gap case Σ 1/n_k < ∞ with no growth hypothesis (Biernacki 1928).
+    Formalized: every lacunary entire series with nonzero coefficients and Fejér gaps
+    (Σ 1/n_k < ∞) takes every value infinitely often
+    (Erdos517.erdos_517.variants.fejer), with no growth hypothesis, via the main lemma
+    Erdos517.infinite_preimage_of_fejer_gaps and the corollary Erdos517.fejer_g_constant
+    (a representation f z = P.eval z * exp (g z) with P polynomial forces g constant).
+    Not formalized: the general case, which is Erdős 517 itself and is open. The
+    finite-order (Pólya 1929) and finite-lower-order (Sons 1970) variants are proved in
+    this repository (Erdos517/Main.lean) but are not claimed in this submission.
   sorry_count: 0
   sorry_in_definitions: 0
   axioms: ["propext", "Classical.choice", "Quot.sound"]
@@ -84,11 +74,12 @@ status:
 automation:
   methods:
     - method: "agent"
-      models: ["Claude Opus 5.5 (Anthropic)"]
-      framework: "Claude Code"
+      models: ["Muse"]
+      framework: "Muse"
       tool_setup: >-
-        A Claude Code agent, directed by the maintainer, chose the proof route, wrote the Lean
-        files against Mathlib v4.35.0-rc2, compiled them and wrote the metadata.
+        Muse agents, directed by the maintainer, developed the proof across the Biernacki
+        M1–M5 workstreams (Mahler measure, Rouché, derivative inequality, root escape,
+        assembly) against Mathlib v4.35.0-rc2, compiled it and wrote the metadata.
       cost:
         wall_time: "unknown"
         spend_usd: "subscription-based"
@@ -96,37 +87,43 @@ automation:
       prompting_notes: "n/a"
   spend_usd: "subscription-based"
   notes: >-
-    The finite-lower-order proof was written with OpenAI assistant help and checked in Lean.
-    The original finite-order proof was written with Claude Code. The Lean proof is AI-generated. The mathematical result is Pólya's; no novelty is claimed for it.
+    The Lean proof is AI-generated. The mathematical result is Biernacki's (1928); this is
+    a first Lean formalization of a classical argument, not novel mathematics.
 
 fidelity:
   divergences: >-
-    Finite order is stated as the existence of a natural ρ and a real C with ‖f z‖ ≤ C exp(‖z‖^ρ)
-    for all z. This is equivalent to the usual definition, since ‖z‖^σ ≤ 1 + ‖z‖^⌈σ⌉. Entireness is
-    not assumed separately: it follows from the series converging at every z. Otherwise the
-    statement is the Formal Conjectures erdos_517 statement.
+    None. The submitted statement is the Formal Conjectures erdos_517.variants.fejer
+    statement verbatim, with the Formal Conjectures definition HasFejerGaps. Entireness is
+    not assumed separately: it follows from the series converging at every z. No extra
+    hypothesis is added.
 
 review:
   status: "self-assessed"
   notes: >-
     The proof is checked by the Lean kernel; #print axioms on
-    Erdos517.erdos_517.variants.finite_order gives only propext, Classical.choice and Quot.sound.
+    Erdos517.infinite_preimage_of_fejer_gaps, Erdos517.erdos_517.variants.fejer and
+    Erdos517.fejer_g_constant gives only propext, Classical.choice and Quot.sound.
     No human has reviewed the Lean proof for this submission.
 
 alignment:
   namespace: "Erdos517"
   statements:
-    - source: "Erdős Problem 517 with f of finite order; Pólya 1929"
-      lean: "Erdos517.erdos_517.variants.finite_order"
+    - source: "Erdős Problem 517, Fejér-gap variant; Biernacki 1928"
+      lean: "Erdos517.erdos_517.variants.fejer"
       module: "Challenge"
       status: "proved"
-      note: "The main question erdos_517 (no order hypothesis) remains open and is not stated here."
-    - source: "Erdős Problem 517, Fejér-gap variant with f of finite order; Biernacki 1928 (sub-case)"
-      lean: "Erdos517.erdos_517.variants.fejer_of_finite_order"
+      note: "The main question erdos_517 (no gap strengthening, no order hypothesis) remains open and is not stated here."
+    - source: "Biernacki 1928, Fejér case: main preimage lemma"
+      lean: "Erdos517.infinite_preimage_of_fejer_gaps"
       module: "Challenge"
       status: "proved"
-      note: "Reduction only: Fejér gaps force unbounded differences, then the finite-order case applies. The full Fejér variant (no growth hypothesis) is not proved here."
+      note: "The lemma from which erdos_517.variants.fejer follows directly."
+    - source: "Biernacki 1928, Fejér case: g-constant corollary"
+      lean: "Erdos517.fejer_g_constant"
+      module: "Challenge"
+      status: "proved"
+      note: "Corollary of the main lemma."
 
 acknowledgements: >-
-  The Formal Conjectures authors, for the statement and the definition HasFabryGaps; Mathlib; the
-  Erdős problems site and its contributors.
+  The Formal Conjectures authors, for the statement and the definitions HasFabryGaps and
+  HasFejerGaps; Mathlib; the Erdős problems site and its contributors.
