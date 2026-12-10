@@ -1,0 +1,56 @@
+name: Verify padded reversal composition
+on:
+  pull_request:
+    paths:
+      - 'Erdos517/PaddedReversal.lean'
+      - 'Erdos517/MahlerDerivativeSharp.lean'
+      - 'research/padded-reversal-check.py'
+      - '.github/workflows/padded-reversal.yml'
+  push:
+    branches:
+      - research/padded-reversal-composition-20261210
+      - main
+    paths:
+      - 'Erdos517/PaddedReversal.lean'
+      - 'Erdos517/MahlerDerivativeSharp.lean'
+      - 'research/padded-reversal-check.py'
+      - '.github/workflows/padded-reversal.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  composition:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
+        with:
+          build: false
+      - run: python3 research/padded-reversal-check.py
+      - name: Build composed dependency closure
+        run: |
+          set -euo pipefail
+          lake exe cache get
+          lake --wfail build Erdos517.PaddedReversal
+          lake env lean -DwarningAsError=true Erdos517/MahlerDerivativeSharp.lean | tee sharp-audit.log
+          lake env lean -DwarningAsError=true Erdos517/PaddedReversal.lean | tee composition-audit.log
+      - name: Audit exact declarations
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          log=Path("sharp-audit.log").read_text()+Path("composition-audit.log").read_text()
+          names=["Erdos517Sharp.mahlerMeasure_derivative_le_sharp"]+["Erdos517."+n for n in "coeff_shift_X coeff_paddedReverse natDegree_paddedReverse_le mahlerMeasure_paddedReverse paddedReverse_elimStep elimStep_mahlerMeasure_le mahlerMeasure_ge_sharp root_escape_bound_sharp".split()]
+          for name in names:
+              m=re.search(re.escape("'"+name+"'")+r" depends on axioms: \[([^\]]*)\]",log)
+              if m:
+                  axs={a.strip() for a in m.group(1).split(",") if a.strip()}
+              else:
+                  assert re.search(re.escape("'"+name+"'")+r" does not depend on any axioms",log),name
+                  axs=set()
+              assert axs<={"propext","Classical.choice","Quot.sound"},(name,axs)
+              print(name,sorted(axs))
+          PY
