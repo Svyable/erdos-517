@@ -1,3 +1,4 @@
+module
 /- Root-escape bound (3) for the Biernacki route to the finite-order Fejér variant of
 Erdős 517: `R_{D+1}(N) ≤ C(F,D,m) * exp (m * S(N) / (m - D))`
 (`research/mahler-fejer-root-escape/PROOF.md` §2).
@@ -39,7 +40,6 @@ unconditional with no rework: the statement of `root_escape_bound` takes
   strictly inside the disk in §3.
 - `rootEscapeConstant P D m δ` and `root_escape_bound`: the bound (3) itself.
 -/
-module
 public import Erdos517.Mahler
 
 @[expose] public section

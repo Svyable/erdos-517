@@ -1,3 +1,4 @@
+module
 /- Mahler measure API for the Biernacki route to the finite-order Fejér variant of
 Erdős 517, plus the elimination estimate (1) and the tail constant `C_m`.
 
@@ -32,7 +33,6 @@ interface for a follow-up burner (M4).
 - `tailConstant`, `tailConstant_nonneg`, `sum_neg_log_one_sub_le`: the tail constant
   `C_m` and the tail-sum bound feeding estimate (1).
 -/
-module
 public import Mathlib.Analysis.Polynomial.MahlerMeasure
 public import Mathlib.Analysis.Complex.JensenFormula
 public import Mathlib.Analysis.PSeries
