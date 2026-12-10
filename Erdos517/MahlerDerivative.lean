@@ -114,7 +114,8 @@ theorem mahlerMeasure_derivative_le_weak (Q : ℂ[X]) :
         apply Finset.sum_congr rfl
         intro k _
         rw [Polynomial.coeff_derivative, norm_mul]
-        rw [show ‖((k + 1 : ℕ) : ℂ)‖ = ((k + 1 : ℕ) : ℝ) by simp]
+        rw [show ((k : ℂ) + 1) = ((k + 1 : ℕ) : ℂ) by push_cast; ring]
+        rw [show ‖((k + 1 : ℕ) : ℂ)‖ = ((k + 1 : ℕ) : ℝ) by simp only [Complex.norm_natCast]]
         push_cast
         ring
     _ ≤ ∑ k ∈ Finset.range n, (n : ℝ) * (n.choose (k + 1) : ℝ) * Q.mahlerMeasure := by
@@ -127,13 +128,12 @@ theorem mahlerMeasure_derivative_le_weak (Q : ℂ[X]) :
         calc (k + 1 : ℝ) * ‖Q.coeff (k + 1)‖
             ≤ (k + 1 : ℝ) * ((n.choose (k + 1) : ℝ) * Q.mahlerMeasure) :=
               mul_le_mul_of_nonneg_left hcoeff (by positivity)
-          _ ≤ (n : ℝ) * ((n.choose (k + 1) : ℝ) * Q.mahlerMeasure) :=
-              mul_le_mul_of_nonneg_right hk1 (by positivity)
+          _ = ((k + 1 : ℝ) * (n.choose (k + 1) : ℝ)) * Q.mahlerMeasure := by ring
+          _ ≤ ((n : ℝ) * (n.choose (k + 1) : ℝ)) * Q.mahlerMeasure := by
+              apply mul_le_mul_of_nonneg_right _ Q.mahlerMeasure_nonneg
+              exact mul_le_mul_of_nonneg_right hk1 (Nat.cast_nonneg _)
     _ = (n : ℝ) * (∑ k ∈ Finset.range n, (n.choose (k + 1) : ℝ)) * Q.mahlerMeasure := by
         rw [Finset.mul_sum, Finset.sum_mul]
-        apply Finset.sum_congr rfl
-        intro k _
-        ring
     _ ≤ (n : ℝ) * 2 ^ n * Q.mahlerMeasure := by
         apply mul_le_mul_of_nonneg_right _ Q.mahlerMeasure_nonneg
         exact mul_le_mul_of_nonneg_left hchoose (Nat.cast_nonneg _)
