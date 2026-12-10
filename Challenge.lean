@@ -21,7 +21,7 @@ Conjectures `erdos_517.variants.fejer` statement verbatim.
 
 @[expose] public section
 
-open Set Filter Topology
+open Polynomial Set Filter Topology
 
 /-- A sequence of natural numbers `n₀ < n₁ < ...` is said to have Fabry gaps if `nₖ / k → ∞`.
 This is the terminology adopted in [Wa01] and some other sources. -/
