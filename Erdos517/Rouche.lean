@@ -1,8 +1,11 @@
 module
 
 public import Mathlib.MeasureTheory.Integral.CircleIntegral
+public import Mathlib.Analysis.Complex.CauchyIntegral
 public import Mathlib.Algebra.Polynomial.Roots
 public import Mathlib.Algebra.Polynomial.Splits
+public import Mathlib.FieldTheory.IsAlgClosed.Basic
+public import Mathlib.Analysis.Complex.Polynomial.Basic
 public import Mathlib.Topology.Algebra.Polynomial
 public import Mathlib.MeasureTheory.Integral.DominatedConvergence
 public import Mathlib.Topology.Connected.TotallyDisconnected
@@ -11,7 +14,6 @@ public import Mathlib.Tactic.FieldSimp
 public import Mathlib.Tactic.NormNum
 public import Mathlib.Tactic.Linarith
 public import Mathlib.Tactic.Positivity
-public import Mathlib.Tactic.PushCast
 
 /-!
 # Rouché's theorem for polynomials, via the argument principle
@@ -27,7 +29,7 @@ homotopy argument.
 * `Polynomial.countRootsInBall p r`: the number of zeros of `p` in the open
   disc `‖z‖ < r`, counted with multiplicity.
 * `Erdos517.argumentPrinciple`: if `p ≠ 0` has no zero on the circle `‖z‖ = r`,
-  then `(2 * π * I)⁻¹ * ∮ z in C(0, r), p'(z) / p(z) = countRootsInBall p r`.
+  then `(2 * Real.pi * I)⁻¹ * ∮ z in C(0, r), p'(z) / p(z) = countRootsInBall p r`.
 * `Erdos517.rouche`: if `|f z - g z| < |g z|` for all `z` on the circle
   `‖z‖ = r`, then `f` and `g` have the same number of zeros in the disc
   `‖z‖ < r`, counted with multiplicity.
@@ -50,7 +52,7 @@ convergence on the circle). Then `rouche` gives
 
 @[expose] public section
 
-open Complex Metric Set Filter Topology
+open Complex Metric Set Filter Topology Polynomial
 
 /-- Number of zeros of `p`, counted with multiplicity, in the open disc `‖z‖ < r`. -/
 noncomputable def Polynomial.countRootsInBall (p : ℂ[X]) (r : ℝ) : ℕ :=
@@ -58,43 +60,46 @@ noncomputable def Polynomial.countRootsInBall (p : ℂ[X]) (r : ℝ) : ℕ :=
 
 namespace Erdos517
 
-/-- The contour integral of `(z - a)⁻¹` around the circle `‖z‖ = r` is `2 * π * I`
+/-- The contour integral of `(z - a)⁻¹` around the circle `‖z‖ = r` is `2 * Real.pi * I`
 if `a` is inside the disc and `0` if it is outside (it cannot lie on the circle). -/
 theorem circleIntegral_inv_sub_of_ne {a : ℂ} {r : ℝ} (hr : 0 < r) (ha : ‖a‖ ≠ r) :
-    (∮ z in C(0, r), (z - a)⁻¹) = if ‖a‖ < r then 2 * π * I else 0 := by
+    (∮ z in C(0, r), (z - a)⁻¹) = if ‖a‖ < r then 2 * Real.pi * I else 0 := by
   rcases lt_or_gt_of_ne ha with h | h
-  · rw [if_pos h]
-    exact circleIntegral.integral_sub_inv_of_mem_ball (by simpa [mem_ball_zero_iff] using h)
-  · rw [if_neg (not_lt.mpr h.le)]
-    apply Complex.circleIntegral_eq_zero_of_differentiable_on_off_countable hr.le
-      countable_empty
-    · refine ContinuousOn.inv₀ ?_ ?_
-      · exact continuousOn_id.sub continuousOn_const
-      · intro z hz
-        rw [mem_closedBall_zero_iff] at hz
-        intro hza
-        apply not_lt_of_ge _ h
-        have : z = a := sub_eq_zero.mp hza
-        rw [← this]
-        exact hz
-    · intro z hz
-      have hz_norm : ‖z‖ < r := by
-        have hzb : z ∈ ball (0 : ℂ) r := hz.1
-        rwa [mem_ball_zero_iff] at hzb
-      have hza : z - a ≠ 0 := by
-        intro h
-        have hlt : ‖a‖ < r := by
-          have : z = a := sub_eq_zero.mp h
+  · split_ifs with h'
+    · exact circleIntegral.integral_sub_inv_of_mem_ball (c := (0 : ℂ)) (w := a) (R := r)
+        (by rw [mem_ball_zero_iff]; exact h)
+    · exact (h' h).elim
+  · split_ifs with h'
+    · exact (not_lt.mpr h.le h').elim
+    · apply Complex.circleIntegral_eq_zero_of_differentiable_on_off_countable hr.le
+        countable_empty
+      · refine ContinuousOn.inv₀ ?_ ?_
+        · exact continuousOn_id.sub continuousOn_const
+        · intro z hz
+          rw [mem_closedBall_zero_iff] at hz
+          intro hza
+          apply not_lt_of_ge _ h
+          have : z = a := sub_eq_zero.mp hza
           rw [← this]
-          exact hz_norm
-        exact not_lt_of_ge h.le hlt
-      exact (differentiableAt_id.sub (differentiableAt_const a)).inv₀ hza
+          exact hz
+      · intro z hz
+        have hz_norm : ‖z‖ < r := by
+          have hzb : z ∈ ball (0 : ℂ) r := hz.1
+          rwa [mem_ball_zero_iff] at hzb
+        have hza : z - a ≠ 0 := by
+          intro hza
+          have hlt : ‖a‖ < r := by
+            have : z = a := sub_eq_zero.mp hza
+            rw [← this]
+            exact hz_norm
+          exact not_lt_of_ge h.le hlt
+        exact (differentiableAt_id.sub (differentiableAt_const a)).inv hza
 
 /-- The argument principle for polynomials, proved by strong induction on the
 degree: peel off one root `a` at a time, using that `p'/p = (z - a)⁻¹ + q'/q`. -/
 theorem argumentPrinciple_aux : ∀ n : ℕ, ∀ p : ℂ[X], p ≠ 0 → p.natDegree = n →
     ∀ {r : ℝ}, 0 < r → (∀ z : ℂ, ‖z‖ = r → p.eval z ≠ 0) →
-    (2 * π * I)⁻¹ * ∮ z in C(0, r), (p.derivative.eval z / p.eval z)
+    (2 * Real.pi * I)⁻¹ * ∮ z in C(0, r), (p.derivative.eval z / p.eval z)
       = (p.countRootsInBall r : ℂ) := by
   intro n
   refine Nat.strong_induction_on n ?_
@@ -137,7 +142,7 @@ theorem argumentPrinciple_aux : ∀ n : ℕ, ∀ p : ℂ[X], p ≠ 0 → p.natDe
       apply hcirc z hz
       rw [hq]
       simp [hqz]
-    have hIH := IH q.natDegree (by omega) q hq0 hdegq hr hcirc_q
+    have hIH := IH (n - 1) (by omega) q hq0 hdegq hr hcirc_q
     have hroots : p.roots = {a} + q.roots := by
       rw [hq, Polynomial.roots_mul (mul_ne_zero hX0 hq0), Polynomial.roots_X_sub_C]
     have hcount : p.countRootsInBall r
@@ -146,9 +151,9 @@ theorem argumentPrinciple_aux : ∀ n : ℕ, ∀ p : ℂ[X], p ≠ 0 → p.natDe
           = (if ‖a‖ < r then 1 else 0) + (q.roots.filter fun a => ‖a‖ < r).card := by
         rw [hroots, Multiset.filter_add, Multiset.card_add]
         by_cases h : ‖a‖ < r
-        · rw [if_pos h]
+        · rw [Multiset.filter_singleton]
           simp [h]
-        · rw [if_neg h]
+        · rw [Multiset.filter_singleton]
           simp [h]
       exact h1
     have hderiv : p.derivative = q + (X - Polynomial.C a) * q.derivative := by
@@ -173,9 +178,10 @@ theorem argumentPrinciple_aux : ∀ n : ℕ, ∀ p : ℂ[X], p ≠ 0 → p.natDe
       have e2 : p.derivative.eval z = q.eval z + (z - a) * q.derivative.eval z := by
         rw [hderiv]
         simp
+      show p.derivative.eval z / p.eval z
+        = (z - a)⁻¹ + q.derivative.eval z / q.eval z
       rw [e1, e2]
       field_simp
-      ring
     have hint1 : CircleIntegrable (fun z => (z - a)⁻¹) (0 : ℂ) r := by
       apply ContinuousOn.circleIntegrable hr.le
       refine ContinuousOn.inv₀ ?_ ?_
@@ -203,20 +209,23 @@ theorem argumentPrinciple_aux : ∀ n : ℕ, ∀ p : ℂ[X], p ≠ 0 → p.natDe
           + ∮ z in C(0, r), (q.derivative.eval z / q.eval z) := by
       rw [circleIntegral.integral_congr hr.le hfun,
         circleIntegral.integral_add hint1 hint2]
-    have h2pi : (2 : ℂ) * π * I ≠ 0 := by
+    have h2pi : (2 : ℂ) * Real.pi * I ≠ 0 := by
       refine mul_ne_zero (mul_ne_zero (by norm_num) ?_) Complex.I_ne_zero
-      exact Complex.ofReal_ne_zero.mpr Real.pi_ne_zero
-    have hfinal : (2 * π * I)⁻¹ * (∮ z in C(0, r), (z - a)⁻¹)
+      intro hpi
+      have hnorm : ‖(Real.pi : ℂ)‖ = 0 := by rw [hpi]; simp
+      have hnt : ‖(Real.pi : ℂ)‖ = |Real.pi| := RCLike.norm_ofReal Real.pi
+      rw [hnt, abs_of_pos Real.pi_pos] at hnorm
+      exact Real.pi_ne_zero hnorm
+    have hfinal : (2 * Real.pi * I)⁻¹ * (∮ z in C(0, r), (z - a)⁻¹)
         = ((if ‖a‖ < r then 1 else 0 : ℕ) : ℂ) := by
       rw [circleIntegral_inv_sub_of_ne hr ha_norm]
-      by_cases h : ‖a‖ < r
-      · rw [if_pos h, if_pos h, inv_mul_cancel₀ h2pi]
+      split_ifs with h
+      · rw [inv_mul_cancel₀ h2pi]
         norm_num
-      · rw [if_neg h, if_neg h]
-        simp
-    calc (2 * π * I)⁻¹ * ∮ z in C(0, r), (p.derivative.eval z / p.eval z)
-        = (2 * π * I)⁻¹ * (∮ z in C(0, r), (z - a)⁻¹)
-            + (2 * π * I)⁻¹ * ∮ z in C(0, r), (q.derivative.eval z / q.eval z) := by
+      · simp
+    calc (2 * Real.pi * I)⁻¹ * ∮ z in C(0, r), (p.derivative.eval z / p.eval z)
+        = (2 * Real.pi * I)⁻¹ * (∮ z in C(0, r), (z - a)⁻¹)
+            + (2 * Real.pi * I)⁻¹ * ∮ z in C(0, r), (q.derivative.eval z / q.eval z) := by
           rw [hsplit, mul_add]
       _ = ((if ‖a‖ < r then 1 else 0 : ℕ) : ℂ) + (q.countRootsInBall r : ℂ) := by
           rw [hfinal, hIH]
@@ -225,11 +234,11 @@ theorem argumentPrinciple_aux : ∀ n : ℕ, ∀ p : ℂ[X], p ≠ 0 → p.natDe
           by_cases h : ‖a‖ < r <;> simp [h]
 
 /-- The argument principle for polynomials: if `p ≠ 0` has no zero on the
-circle `‖z‖ = r`, then `(2 * π * I)⁻¹ ∮ p'/p` counts the zeros of `p` inside
+circle `‖z‖ = r`, then `(2 * Real.pi * I)⁻¹ ∮ p'/p` counts the zeros of `p` inside
 the disc, with multiplicity. -/
 theorem argumentPrinciple (p : ℂ[X]) (hp : p ≠ 0) {r : ℝ} (hr : 0 < r)
     (hcirc : ∀ z : ℂ, ‖z‖ = r → p.eval z ≠ 0) :
-    (2 * π * I)⁻¹ * ∮ z in C(0, r), (p.derivative.eval z / p.eval z)
+    (2 * Real.pi * I)⁻¹ * ∮ z in C(0, r), (p.derivative.eval z / p.eval z)
       = (p.countRootsInBall r : ℂ) :=
   argumentPrinciple_aux p.natDegree p hp rfl hr hcirc
 
@@ -253,7 +262,7 @@ theorem roucheHomotopy_deriv_eval (f g : ℂ[X]) (t : ℝ) (z : ℂ) :
 
 /-- The homotopy never vanishes on the circle: `|h t - g| ≤ |f - g| < |g|`. -/
 theorem roucheHomotopy_eval_ne_zero {f g : ℂ[X]} {r : ℝ}
-    (hg : ∀ z : ℂ, ‖z‖ = r → g.eval z ≠ 0)
+    (_hg : ∀ z : ℂ, ‖z‖ = r → g.eval z ≠ 0)
     (h : ∀ z : ℂ, ‖z‖ = r → ‖f.eval z - g.eval z‖ < ‖g.eval z‖)
     {t : ℝ} (ht : t ∈ Icc (0 : ℝ) 1) {z : ℂ} (hz : ‖z‖ = r) :
     (roucheHomotopy f g t).eval z ≠ 0 := by
@@ -262,7 +271,9 @@ theorem roucheHomotopy_eval_ne_zero {f g : ℂ[X]} {r : ℝ}
         = (t : ℂ) * (f.eval z - g.eval z) := by
       rw [roucheHomotopy_eval]
       ring
-    rw [e, norm_mul, Complex.norm_ofReal]
+    rw [e, norm_mul]
+    have hnt : ‖(t : ℂ)‖ = |t| := RCLike.norm_ofReal t
+    rw [hnt]
     calc |t| * ‖f.eval z - g.eval z‖
         ≤ 1 * ‖f.eval z - g.eval z‖ := by
           apply mul_le_mul_of_nonneg_right _ (norm_nonneg _)
@@ -282,34 +293,33 @@ theorem roucheHomotopy_ne_zero {f g : ℂ[X]} {r : ℝ} (hr : 0 < r)
     {t : ℝ} (ht : t ∈ Icc (0 : ℝ) 1) :
     roucheHomotopy f g t ≠ 0 := by
   intro hzero
-  have hz : ‖(r : ℂ)‖ = r := by rw [Complex.norm_ofReal, abs_of_pos hr]
+  have hz : ‖(r : ℂ)‖ = r := by
+    have hnt : ‖(r : ℂ)‖ = |r| := RCLike.norm_ofReal r
+    rw [hnt, abs_of_pos hr]
   have hne := roucheHomotopy_eval_ne_zero hg h ht hz
   rw [hzero] at hne
   simp at hne
 
-/-- The contour integral `(2 * π * I)⁻¹ ∮ h t' / h t` is continuous in `t`
+/-- The contour integral `(2 * Real.pi * I)⁻¹ ∮ h t' / h t` is continuous in `t`
 on `[0, 1]`, by dominated convergence for the interval integral. -/
 theorem continuousOn_roucheCount {f g : ℂ[X]} {r : ℝ} (hr : 0 < r)
     (hg : ∀ z : ℂ, ‖z‖ = r → g.eval z ≠ 0)
     (h : ∀ z : ℂ, ‖z‖ = r → ‖f.eval z - g.eval z‖ < ‖g.eval z‖) :
-    ContinuousOn (fun t => (2 * π * I)⁻¹
+    ContinuousOn (fun t => (2 * Real.pi * I)⁻¹
       * ∮ z in C(0, r), ((roucheHomotopy f g t).derivative.eval z
           / (roucheHomotopy f g t).eval z)) (Icc (0 : ℝ) 1) := by
   set S := sphere (0 : ℂ) r with hS
   have hSne : S.Nonempty := ⟨(r : ℂ), by
     rw [hS, mem_sphere_iff_norm]
-    simp [Complex.norm_ofReal, abs_of_pos hr]⟩
+    simp [abs_of_pos hr]⟩
   have hcontδ : ContinuousOn (fun z => ‖g.eval z‖ - ‖f.eval z - g.eval z‖) S := by
-    have e : (fun z => ‖f.eval z - g.eval z‖) = (fun z => ‖(f - g).eval z‖) := by
-      funext z
-      rw [Polynomial.eval_sub]
-    rw [e]
-    exact ((Polynomial.continuous g).norm.continuousOn).sub
-      ((Polynomial.continuous (f - g)).norm.continuousOn)
+    have h2 : ContinuousOn (fun z => f.eval z - g.eval z) S :=
+      ((Polynomial.continuous f).continuousOn).sub ((Polynomial.continuous g).continuousOn)
+    exact ((Polynomial.continuous g).norm.continuousOn).sub h2.norm
   obtain ⟨z₀, hz₀, hmin⟩ := (isCompact_sphere (0 : ℂ) r).exists_isMinOn hSne hcontδ
   have hz₀norm : ‖z₀‖ = r := by
     have hz := hz₀
-    rw [hS, mem_sphere_iff_norm] at hz
+    rw [mem_sphere_iff_norm] at hz
     simpa using hz
   set δ := ‖g.eval z₀‖ - ‖f.eval z₀ - g.eval z₀‖ with hδdef
   have hδpos : 0 < δ := by
@@ -327,7 +337,9 @@ theorem continuousOn_roucheCount {f g : ℂ[X]} {r : ℝ} (hr : 0 < r)
           = (t : ℂ) * (f.eval z - g.eval z) := by
         rw [roucheHomotopy_eval]
         ring
-      rw [e, norm_mul, Complex.norm_ofReal]
+      rw [e, norm_mul]
+      have hnt : ‖(t : ℂ)‖ = |t| := RCLike.norm_ofReal t
+      rw [hnt]
       calc |t| * ‖f.eval z - g.eval z‖
           ≤ 1 * ‖f.eval z - g.eval z‖ := by
             apply mul_le_mul_of_nonneg_right _ (norm_nonneg _)
@@ -347,7 +359,9 @@ theorem continuousOn_roucheCount {f g : ℂ[X]} {r : ℝ} (hr : 0 < r)
         _ = ‖(roucheHomotopy f g t).eval z‖
               + ‖(roucheHomotopy f g t).eval z - g.eval z‖ := by ring
     have h3 : ‖f.eval z - g.eval z‖ ≤ ‖g.eval z‖ - δ := by
-      have hm := hmin z hz
+      have hm : ‖g.eval z₀‖ - ‖f.eval z₀ - g.eval z₀‖
+          ≤ ‖g.eval z‖ - ‖f.eval z - g.eval z‖ := hmin hz
+      rw [hδdef]
       linarith
     linarith
   have hcontM : ContinuousOn
@@ -367,14 +381,23 @@ theorem continuousOn_roucheCount {f g : ℂ[X]} {r : ℝ} (hr : 0 < r)
         ≤ ‖g.derivative.eval z‖ + ‖(t : ℂ) * (f - g).derivative.eval z‖ :=
           norm_add_le _ _
       _ = ‖g.derivative.eval z‖ + |t| * ‖(f - g).derivative.eval z‖ := by
-          rw [norm_mul, Complex.norm_ofReal]
+          rw [norm_mul]
+          have hnt : ‖(t : ℂ)‖ = |t| := RCLike.norm_ofReal t
+          rw [hnt]
       _ ≤ ‖g.derivative.eval z‖ + 1 * ‖(f - g).derivative.eval z‖ := by
           have ht1 : |t| ≤ 1 := by
             rw [abs_le]
             exact ⟨by linarith [ht.1], ht.2⟩
-          exact add_le_add_left (mul_le_mul_of_nonneg_right ht1 (norm_nonneg _)) _
+          have hle : |t| * ‖(f - g).derivative.eval z‖
+              ≤ 1 * ‖(f - g).derivative.eval z‖ :=
+            mul_le_mul_of_nonneg_right ht1 (norm_nonneg _)
+          linarith
       _ = ‖g.derivative.eval z‖ + ‖(f - g).derivative.eval z‖ := by rw [one_mul]
-      _ ≤ M := hmax z hz
+      _ ≤ M := by
+        have hm : ‖g.derivative.eval z‖ + ‖(f - g).derivative.eval z‖
+            ≤ ‖g.derivative.eval z₁‖ + ‖(f - g).derivative.eval z₁‖ := hmax hz
+        rw [hMdef]
+        exact hm
   have hbound : ∀ t ∈ Icc (0 : ℝ) 1, ∀ θ : ℝ,
       ‖deriv (circleMap 0 r) θ • ((roucheHomotopy f g t).derivative.eval (circleMap 0 r θ)
         / (roucheHomotopy f g t).eval (circleMap 0 r θ))‖ ≤ r * (M / δ) := by
@@ -386,27 +409,39 @@ theorem continuousOn_roucheCount {f g : ℂ[X]} {r : ℝ} (hr : 0 < r)
     have hnum : ‖(roucheHomotopy f g t).derivative.eval (circleMap 0 r θ)‖ ≤ M :=
       hupper t ht _ hz
     have hderiv : ‖deriv (circleMap 0 r) θ‖ = r := by
-      rw [Complex.deriv_circleMap, norm_mul, Complex.norm_I, mul_one,
-        Complex.norm_circleMap_zero, abs_of_pos hr]
+      rw [deriv_circleMap, norm_mul, Complex.norm_I, mul_one,
+        norm_circleMap_zero, abs_of_pos hr]
     rw [smul_eq_mul, norm_mul, hderiv]
     apply mul_le_mul_of_nonneg_left _ (le_of_lt hr)
-    exact div_le_div hMnn hnum hδpos hden
+    have hdenpos : 0 < ‖(roucheHomotopy f g t).eval (circleMap 0 r θ)‖ :=
+      lt_of_lt_of_le hδpos hden
+    have hle : ‖(roucheHomotopy f g t).derivative.eval (circleMap 0 r θ)‖
+        / ‖(roucheHomotopy f g t).eval (circleMap 0 r θ)‖ ≤ M / δ := by
+      have h1 : ‖(roucheHomotopy f g t).derivative.eval (circleMap 0 r θ)‖
+          / ‖(roucheHomotopy f g t).eval (circleMap 0 r θ)‖
+          ≤ M / ‖(roucheHomotopy f g t).eval (circleMap 0 r θ)‖ :=
+        div_le_div_of_nonneg_right hnum (le_of_lt hdenpos)
+      have h2 : M / ‖(roucheHomotopy f g t).eval (circleMap 0 r θ)‖ ≤ M / δ :=
+        div_le_div_of_nonneg_left hMnn hδpos hden
+      exact le_trans h1 h2
+    rw [norm_div]
+    exact hle
   have hmeas : ∀ t ∈ Icc (0 : ℝ) 1,
       Continuous (fun θ => deriv (circleMap 0 r) θ
         • ((roucheHomotopy f g t).derivative.eval (circleMap 0 r θ)
           / (roucheHomotopy f g t).eval (circleMap 0 r θ))) := by
     intro t ht
     have hA : Continuous (fun θ => deriv (circleMap 0 r) θ) := by
-      simp only [Complex.deriv_circleMap]
-      exact (Complex.continuous_circleMap 0 r).mul continuous_const
+      simp only [deriv_circleMap]
+      exact (continuous_circleMap 0 r).mul continuous_const
     refine hA.smul (Continuous.div ?_ ?_ ?_)
     · exact (Polynomial.continuous (roucheHomotopy f g t).derivative).comp
-        (Complex.continuous_circleMap 0 r)
+        (continuous_circleMap 0 r)
     · exact (Polynomial.continuous (roucheHomotopy f g t)).comp
-        (Complex.continuous_circleMap 0 r)
+        (continuous_circleMap 0 r)
     · intro θ
       have hθ : ‖circleMap 0 r θ‖ = r := by
-        rw [Complex.norm_circleMap_zero, abs_of_pos hr]
+        rw [norm_circleMap_zero, abs_of_pos hr]
       exact roucheHomotopy_eval_ne_zero hg h ht hθ
   have hcont_t : ∀ θ : ℝ, ∀ t₀ ∈ Icc (0 : ℝ) 1,
       ContinuousWithinAt (fun t => deriv (circleMap 0 r) θ
@@ -414,14 +449,14 @@ theorem continuousOn_roucheCount {f g : ℂ[X]} {r : ℝ} (hr : 0 < r)
           / (roucheHomotopy f g t).eval (circleMap 0 r θ))) (Icc (0 : ℝ) 1) t₀ := by
     intro θ t₀ ht₀
     have hθ : ‖circleMap 0 r θ‖ = r := by
-      rw [Complex.norm_circleMap_zero, abs_of_pos hr]
+      rw [norm_circleMap_zero, abs_of_pos hr]
     have hden0 : (roucheHomotopy f g t₀).eval (circleMap 0 r θ) ≠ 0 :=
       roucheHomotopy_eval_ne_zero hg h ht₀ hθ
     have hnum : ContinuousWithinAt
         (fun t => (roucheHomotopy f g t).derivative.eval (circleMap 0 r θ))
         (Icc (0 : ℝ) 1) t₀ := by
       have e : (fun t => (roucheHomotopy f g t).derivative.eval (circleMap 0 r θ))
-          = fun t => g.derivative.eval (circleMap 0 r θ)
+          = fun (t : ℝ) => g.derivative.eval (circleMap 0 r θ)
             + (t : ℂ) * (f - g).derivative.eval (circleMap 0 r θ) := by
         funext t
         rw [roucheHomotopy_deriv_eval]
@@ -433,7 +468,7 @@ theorem continuousOn_roucheCount {f g : ℂ[X]} {r : ℝ} (hr : 0 < r)
         (fun t => (roucheHomotopy f g t).eval (circleMap 0 r θ))
         (Icc (0 : ℝ) 1) t₀ := by
       have e : (fun t => (roucheHomotopy f g t).eval (circleMap 0 r θ))
-          = fun t => g.eval (circleMap 0 r θ)
+          = fun (t : ℝ) => g.eval (circleMap 0 r θ)
             + (t : ℂ) * (f.eval (circleMap 0 r θ) - g.eval (circleMap 0 r θ)) := by
         funext t
         rw [roucheHomotopy_eval]
@@ -441,11 +476,10 @@ theorem continuousOn_roucheCount {f g : ℂ[X]} {r : ℝ} (hr : 0 < r)
       exact ContinuousWithinAt.add continuousWithinAt_const
         (ContinuousWithinAt.mul Complex.continuous_ofReal.continuousWithinAt
           continuousWithinAt_const)
-    exact (hnum.div hden hden0).const_smul _
-  have key : ContinuousOn (fun t => ∫ θ in (0 : ℝ)..2 * π,
+    exact (hnum.div hden hden0).const_smul (deriv (circleMap 0 r) θ)
+  have key : ContinuousOn (fun t => ∫ θ in (0 : ℝ)..2 * Real.pi,
       deriv (circleMap 0 r) θ • ((roucheHomotopy f g t).derivative.eval (circleMap 0 r θ)
         / (roucheHomotopy f g t).eval (circleMap 0 r θ))) (Icc (0 : ℝ) 1) := by
-    apply continuousOn_of_forall_continuousWithinAt
     intro t₀ ht₀
     refine intervalIntegral.continuousWithinAt_of_dominated_interval
       (F := fun t θ => deriv (circleMap 0 r) θ
@@ -464,10 +498,10 @@ theorem continuousOn_roucheCount {f g : ℂ[X]} {r : ℝ} (hr : 0 < r)
     · apply Filter.Eventually.of_forall
       intro θ _
       exact hcont_t θ t₀ ht₀
-  have hcircle : (fun t => (2 * π * I)⁻¹
+  have hcircle : (fun t => (2 * Real.pi * I)⁻¹
       * ∮ z in C(0, r), ((roucheHomotopy f g t).derivative.eval z
           / (roucheHomotopy f g t).eval z))
-      = fun t => (2 * π * I)⁻¹ * ∫ θ in (0 : ℝ)..2 * π,
+      = fun t => (2 * Real.pi * I)⁻¹ * ∫ θ in (0 : ℝ)..2 * Real.pi,
         deriv (circleMap 0 r) θ • ((roucheHomotopy f g t).derivative.eval (circleMap 0 r θ)
           / (roucheHomotopy f g t).eval (circleMap 0 r θ)) := by
     funext t
@@ -485,7 +519,7 @@ theorem rouche {f g : ℂ[X]} {r : ℝ} (hr : 0 < r)
   have h0 : roucheHomotopy f g 0 = g := by simp [roucheHomotopy]
   have h1 : roucheHomotopy f g 1 = f := by simp [roucheHomotopy]
   have hval : ∀ t ∈ Icc (0 : ℝ) 1,
-      (2 * π * I)⁻¹ * ∮ z in C(0, r), ((roucheHomotopy f g t).derivative.eval z
+      (2 * Real.pi * I)⁻¹ * ∮ z in C(0, r), ((roucheHomotopy f g t).derivative.eval z
           / (roucheHomotopy f g t).eval z)
         = ((roucheHomotopy f g t).countRootsInBall r : ℂ) := by
     intro t ht
@@ -493,16 +527,19 @@ theorem rouche {f g : ℂ[X]} {r : ℝ} (hr : 0 < r)
       (fun z hz => roucheHomotopy_eval_ne_zero hg h ht hz)
   have hcont := continuousOn_roucheCount hr hg h
   set n : ℝ → ℤ := fun t => ((roucheHomotopy f g t).countRootsInBall r : ℤ) with hn_def
-  have hcast : ContinuousOn (fun t => ((n t : ℤ) : ℂ)) (Icc (0 : ℝ) 1) := by
+  have hcast : ContinuousOn (((↑) : ℤ → ℂ) ∘ n) (Icc (0 : ℝ) 1) := by
     apply hcont.congr
     intro t ht
+    show ((n t : ℤ) : ℂ) = (2 * Real.pi * I)⁻¹
+      * ∮ z in C(0, r), ((roucheHomotopy f g t).derivative.eval z
+          / (roucheHomotopy f g t).eval z)
     rw [hn_def]
     dsimp only
     rw [Int.cast_natCast]
-    exact hval t ht
+    exact (hval t ht).symm
   have hn_cont : ContinuousOn n (Icc (0 : ℝ) 1) := by
     have hemb : IsEmbedding ((↑) : ℤ → ℂ) := Complex.isClosedEmbedding_intCast.isEmbedding
-    exact (hemb.continuousOn_iff).mp hcast
+    exact (hemb.continuousOn_iff).mpr hcast
   have h01 : n 0 = n 1 :=
     (isConnected_Icc (show (0 : ℝ) ≤ 1 by norm_num)).isPreconnected.constant hn_cont
       (left_mem_Icc.mpr (by norm_num)) (right_mem_Icc.mpr (by norm_num))
@@ -515,6 +552,6 @@ theorem rouche {f g : ℂ[X]} {r : ℝ} (hr : 0 < r)
     dsimp only
     rw [h1]
   rw [e0, e1] at h01
-  exact_mod_cast h01
+  exact_mod_cast h01.symm
 
 end Erdos517
