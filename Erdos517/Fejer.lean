@@ -12,7 +12,8 @@ unbounded: bounded gaps would make `nₖ` grow at most linearly, against which
 `∑ 1 / nₖ` diverges (harmonic comparison). Combined with Pólya's finite-order
 theorem (`Erdos517.Polya.infinite_preimage`), this gives the Fejér +
 finite-order case of Erdős 517 as a reduction; the full Fejér variant (no
-growth hypothesis) is Biernacki 1928 and is NOT proved here.
+growth hypothesis) is Biernacki 1928, now proved unconditionally as
+`erdos_517.variants.fejer` (`Erdos517/Biernacki.lean`).
 -/
 
 @[expose] public section
