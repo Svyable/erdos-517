@@ -1,0 +1,43 @@
+name: Verify 517 Rouche coefficient control
+on:
+  pull_request:
+    paths:
+      - 'research/rouche-coeff-517/**'
+      - '.github/workflows/rouche-coeff-517.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
+        with:
+          build: false
+      - name: Build Erdos517.Rouche and check coefficient-control file
+        run: |
+          set -o pipefail
+          lake exe cache get
+          lake build Erdos517.Rouche
+          lake env lean -DwarningAsError=true research/rouche-coeff-517/RoucheCoeff517.lean | tee rouchecoeff.log
+          if grep -q "declaration uses 'sorry'" rouchecoeff.log; then
+            echo "SORRY found"; exit 1
+          fi
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          log = Path('rouchecoeff.log').read_text()
+          for n in ['dominant_monomial_countRoots','coeff_ne_zero',
+                    'hasSum_entireFun','coeff_decay',
+                    'section_lt_term_eventually',
+                    'not_rouche_tail_domination_eventually',
+                    'exists_entire_barrier_no_rouche_tail_domination']:
+              m = re.search(r"'RoucheCoeff517\." + n + r"' (does not depend on any axioms|depends on axioms: \[([^\]]*)\])", log)
+              assert m, n
+              assert set(x.strip() for x in (m.group(2) or '').split(',') if x.strip()) <= {'propext','Classical.choice','Quot.sound'}, n
+          print('axioms OK')
+          PY
