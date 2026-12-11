@@ -1,0 +1,41 @@
+name: Verify 517 barrier test
+on:
+  pull_request:
+    paths:
+      - 'research/barrier-517/**'
+      - '.github/workflows/barrier-517.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
+        with:
+          build: false
+      - name: Build Erdos517 (Fejer variant) and check barrier file
+        run: |
+          set -o pipefail
+          lake exe cache get
+          lake build Erdos517
+          lake env lean -DwarningAsError=true research/barrier-517/Barrier517.lean | tee barrier.log
+          if grep -q "declaration uses 'sorry'" barrier.log; then
+            echo "SORRY found"; exit 1
+          fi
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          log = Path('barrier.log').read_text()
+          for n in ['barrier_hasFabryGaps','barrier_not_summable_inv',
+                    'barrier_fabry_not_fejer','barrier_reciprocal_sum_tendsto',
+                    'main_iff_divergent_case']:
+              m = re.search(r"'Barrier517\." + n + r"' (does not depend on any axioms|depends on axioms: \[([^\]]*)\])", log)
+              assert m, n
+              assert set(x.strip() for x in (m.group(2) or '').split(',') if x.strip()) <= {'propext','Classical.choice','Quot.sound'}, n
+          print('axioms OK')
+          PY
