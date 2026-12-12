@@ -21,10 +21,10 @@ theorem geometric_floor (bs : List Bool) :
   | cons b bs ih =>
     cases b with
     | false =>
-      simp only [emptyCount, emptyCost, Bool.false_eq_true, if_false, Nat.zero_add]
+      change 4 ^ emptyCount bs ≤ 1 + 3 * (4 * emptyCost bs)
       omega
     | true =>
-      simp only [emptyCount, emptyCost, if_true]
+      change 4 ^ (1 + emptyCount bs) ≤ 1 + 3 * (1 + 4 * emptyCost bs)
       rw [Nat.add_comm 1 (emptyCount bs), Nat.pow_succ]
       omega
 
