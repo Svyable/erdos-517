@@ -35,7 +35,10 @@ jobs:
                     'hasSum_entireFun','coeff_decay',
                     'section_lt_term_eventually',
                     'not_rouche_tail_domination_eventually',
-                    'exists_entire_barrier_no_rouche_tail_domination']:
+                    'exists_entire_barrier_no_rouche_tail_domination',
+                    'ratio_unbounded_bump','psi_succ_le',
+                    'not_rouche_tail_domination_bump_eventually',
+                    'exists_entire_barrier_limsup_ratio_no_rouche']:
               m = re.search(r"'RoucheCoeff517\." + n + r"' (does not depend on any axioms|depends on axioms: \[([^\]]*)\])", log)
               assert m, n
               assert set(x.strip() for x in (m.group(2) or '').split(',') if x.strip()) <= {'propext','Classical.choice','Quot.sound'}, n

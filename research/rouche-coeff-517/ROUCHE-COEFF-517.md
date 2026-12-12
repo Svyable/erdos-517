@@ -74,3 +74,64 @@ number theory (barrier support, reciprocal-sum scale `log log`) ×
 formal verification (Lean/Mathlib, standard axioms only).
 
 Main statement: unproved, untouched.
+
+## Limsup relative decay killed as a Rouché revival (Dec 11, cook front 6)
+
+**Status: obstruction. The unrestricted Fabry statement is NOT
+proved; main statement unproved, untouched. Fejér variant proved
+(#26/#28), barrier Fabry-not-Fejér + main ⟺ divergent case (#29),
+support-only root control killed (#30), decay-only tail domination
+killed (above, #31).** Lean additions in `RoucheCoeff517.lean`
+§7 (standard axioms, zero sorry): `ratio_unbounded_bump`,
+`psi_succ_le`, `not_rouche_tail_domination_bump_eventually`,
+`exists_entire_barrier_limsup_ratio_no_rouche`.
+
+The residual above read: finite fiber forces
+`limsup_j (D_{j+1} - D_j)/((b_{j+1} - b_j)·log log j) > 1`, and
+"a proof at any threshold `c > 1` gives tail domination at radius
+`(log N)^c` along a subsequence and revives candidate 1". The second
+half is **false as stated** [Lean]: limsup control at sparse steps
+gives tail domination at no polylog radius.
+
+Construction: spike the §3 coefficients at powers of two — extra
+decay `(k+1)·gap·ψ` at index `2^k` only, recovering at `2^k + 1`
+(`bumpHeight`, `coeffBump`). Then:
+
+- relative-decay ratio along `j = 2^k - 1` exceeds `k + 1`
+  (`ratio_unbounded_bump`): `limsup ratio = ∞`, beating every
+  threshold `c > 1`;
+- series entire, supported exactly on the barrier `b j`, all
+  coefficients nonzero, super-geometric decay
+  (`hasSum_entireFunBump`, `coeffBump_decay`) — coefficients only
+  shrink versus §3;
+- Rouché tail domination at radius `exp(c·ψ N) = (log (N+16))^c`
+  fails for every `c > 1`, all large `N`
+  (`not_rouche_tail_domination_bump_eventually`): the section is at
+  most the §3 section, and a non-spike tail term at index `N` or
+  `N + 1` still beats it (baseline terms increase `N → N+1`
+  eventually, `termReal_le_termReal_succ_eventually`, using
+  `ψ (N+1) ≤ ψ N + 1`, `psi_succ_le`).
+
+Not killed: candidate 1 under finite fiber, and the limsup statement
+itself as a necessary condition. The spiked series is not exhibited
+as `P·e^g` with finite fiber; no finite-fiber claim is made.
+
+**Constraint left / next flip [open, exact].** Finite fiber must
+force relative decay on a *block*, not a subsequence: e.g.
+
+```
+liminf_j (D_{j+1} - D_j)/((b_{j+1} - b_j)·ψ j) > 1,
+```
+
+or ratio `> c > 1` for all `j` in a window `[N, N^c]` infinitely
+often — a single dominant step is exactly what a spike fakes.
+Even block control is only half of candidate 1: tail domination
+`|F - P_N| < |P_N|` on a polylog circle also needs a section lower
+bound on that circle (Biernacki root-escape input), so the flip is
+block relative decay **plus** section lower bound, or a finite-fiber
+model with block ratio `→ 1` (a #517 counterexample candidate).
+Bridge intersections: math.CV (Rouché/argument principle, lacunary
+entire functions) × math.CA (coefficient decay, `log log` scale) ×
+math.SP (sparse spike subsequence vs block control; Hankel/spectral
+rate lane) × 30B10/30D15/68V15. Code stack CV×CA×SP.
+No Palomar/upstream submission in this PR.
