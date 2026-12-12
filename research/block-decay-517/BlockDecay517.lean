@@ -128,7 +128,8 @@ theorem tail_sum_le_of_increment_le {ℓ : ℕ → ℝ} {η : ℝ} (hη : 0 < η
             = (1 - Real.exp (-η) ^ L) / (1 - Real.exp (-η)) := by
           rw [div_eq_div_iff (by linarith [hr]) (by linarith [hr])]
           ring
-        rw [heq, ← mul_div_assoc, div_le_div_right hr1]
+        rw [heq, ← mul_div_assoc]
+        apply div_le_div_of_nonneg_right _ hr1.le
         nlinarith [mul_nonneg hr0 (pow_nonneg hr0 L)]
 
 /-- Telescoping lower bound: uniform positive increments give
