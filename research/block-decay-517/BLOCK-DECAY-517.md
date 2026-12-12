@@ -97,6 +97,16 @@ Not killed: candidate 1 under finite fiber; liminf/block decay as
 necessary conditions; main statement. The spiked/blocked series
 are not exhibited as `P·e^g` with finite fiber.
 
+Quantifier check: the single-block estimate above kills the
+infinitely-often form too — place blocks `[N_k, N_k^c]` with ratio
+`ρ` at rapidly increasing `N_k` (recovery interval
+`[N_k^c, exp((log N_k)^{(c+1)/2})]` ends before `N_{k+1}`), ratio
+`1` elsewhere; then ratio `> c` on a polynomial window infinitely
+often, yet at every `N_k` a recovery tail term beats `ℓ_{N_k-1}`,
+so tail domination at `exp(c ψ N_k)` fails along the whole
+subsequence. [proved-written; Lean interface is
+`term_gt_of_block_recovery`]
+
 ## 4. Residual / next flip [open, exact]
 
 Prove or refute: `F=P·e^g`, `g` transcendental, barrier support
