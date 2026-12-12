@@ -1,0 +1,51 @@
+name: Sparse repair product defect
+on:
+  pull_request:
+    paths: ['research/sparse-repair-product-defect/**', '.github/workflows/sparse-repair-product-defect.yml', 'lean-toolchain', 'lake-manifest.json']
+  push:
+    branches: [main, research/sparse-repair-product-defect]
+    paths: ['research/sparse-repair-product-defect/**', '.github/workflows/sparse-repair-product-defect.yml', 'lean-toolchain', 'lake-manifest.json']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  exact-repair:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
+        with:
+          build: false
+      - name: Exact rational replay
+        run: |
+          git rev-parse HEAD
+          python3 research/sparse-repair-product-defect/check.py
+          python3 -O research/sparse-repair-product-defect/check.py
+      - name: Finite kernel and named audit
+        run: |
+          set -euo pipefail
+          f=research/sparse-repair-product-defect/FiniteRepair.lean
+          lake exe cache get $(awk '/^public import /{ print $3 }' "$f")
+          lake env lean -DwarningAsError=true "$f" | tee /tmp/sparse-repair-audit.log
+          ! grep -nE '\b(sorry|admit|axiom|native_decide)\b' "$f"
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          log=Path('/tmp/sparse-repair-audit.log').read_text()
+          for short in ('pair_product','pair_smoothing','root_defect','single_repair_cancel','single_repair_perturb'):
+              name='Erdos517.SparseRepair.'+short
+              m=re.search(re.escape("'"+name+"'")+r" depends on axioms:\s*\[([^\]]*)\]",log)
+              if m:
+                  axioms={x.strip() for x in m.group(1).split(',') if x.strip()}
+              elif re.search(re.escape("'"+name+"'")+r" does not depend on any axioms",log):
+                  axioms=set()
+              else:
+                  raise SystemExit('missing audit '+name)
+              if not axioms<={'propext','Classical.choice','Quot.sound'}:
+                  raise SystemExit(str((name,axioms)))
+              print(name,sorted(axioms))
+          PY
