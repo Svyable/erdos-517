@@ -126,7 +126,7 @@ theorem tail_sum_le_of_increment_le {ℓ : ℕ → ℝ} {η : ℝ} (hη : 0 < η
         have hpow : Real.exp (-η) ^ L ≤ 1 :=
           pow_le_one₀ hr0 hr.le
         have hr1 : (0:ℝ) < 1 - Real.exp (-η) := by linarith
-        rw [div_le_iff₀ hr1]
+        rw [le_div_iff₀ hr1]
         have hne : Real.exp (-η) - 1 ≠ 0 := by linarith [hr]
         field_simp
         nlinarith [hr0, hpow, Real.exp_pos (-η)]
@@ -178,7 +178,6 @@ theorem term_gt_of_block_recovery {ℓ : ℕ → ℝ} {η B : ℝ}
       push_cast
       linarith
   have hge : ℓ M + L * η ≤ ℓ (M + L) := key L hrec
-  push_cast at hLB
   linarith
 
 /-- Correct-window criterion, abstract form: tail domination via
