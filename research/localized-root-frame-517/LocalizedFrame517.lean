@@ -43,7 +43,7 @@ theorem combine_frame {n k b e v w : ℝ}
   calc
     (n/b+k)*(2*b*v+2/b*w) ≤ (n/b+k)*(96*b*e) :=
       mul_le_mul_of_nonneg_left hsum hc
-    _ = _ := by field_simp [ne_of_gt hb] <;> ring
+    _ = _ := by field_simp [ne_of_gt hb]
 
 theorem density_frame {n k b d : ℝ} (hd : 0 < d) (h : k*b ≤ n) :
     96*(n+k*b)/d ≤ 192*n/d := by
