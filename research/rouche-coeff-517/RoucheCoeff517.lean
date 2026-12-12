@@ -605,6 +605,385 @@ theorem exists_entire_barrier_no_rouche_tail_domination :
   ⟨coeff_ne_zero, hasSum_entireFun, coeff_decay,
     fun _c hc => not_rouche_tail_domination_eventually hc⟩
 
+/-! ## 7. Limsup relative decay does not revive Rouché domination
+
+The residual of §6 was: finite fiber forces
+`limsup_j (D_{j+1} - D_j)/((b_{j+1} - b_j)·ψ j) > 1`, and a proof at
+threshold `c > 1` "revives candidate 1 along a subsequence".  The
+second half is false as stated: limsup control at sparse steps does
+not give tail domination at any polylog radius.  Modify the §3
+coefficients by a one-index spike at each power of two: extra decay
+`(k+1)·gap·ψ` at index `2^k`, recovering immediately at `2^k + 1`.
+Then the relative-decay ratio is unbounded along `j = 2^k - 1`
+(limsup `= ∞`, in particular `> c` for every `c`), the series is
+still entire, barrier-supported, all coefficients nonzero, with
+super-geometric decay — and Rouché tail domination at radius
+`exp(c·ψ N)` still fails for every `c > 1` and all large `N`,
+because the section is only smaller than in §3 and a non-spike tail
+term at index `N` or `N+1` still beats it.
+
+Constraint left for the next attempt: finite fiber must force
+relative decay `> c·ψ` on a *block* of indices (e.g. `liminf` ratio
+`> 1`, or ratio `> c` for all large `j` in `[N, N^c]`), not merely
+`limsup > 1`.  A single dominant step is exactly what a spike fakes. -/
+
+/-- One-index decay spike at powers of two, height `(k+1)·gap·ψ`
+at index `2^k`, zero elsewhere. -/
+noncomputable def bumpHeight (j : ℕ) : ℝ :=
+  if 2 ^ (Nat.log 2 j) = j then
+    (Nat.log 2 j + 1 : ℝ) * ((barrier j : ℝ) - barrier (j - 1)) * psi (j - 1)
+  else 0
+
+/-- Decay exponent of the spiked coefficients. -/
+noncomputable def decayExpBump (j : ℕ) : ℝ := decayExp j + bumpHeight j
+
+/-- Spiked coefficients, positive real, all nonzero. -/
+noncomputable def coeffBump (j : ℕ) : ℂ := (Real.exp (-decayExpBump j) : ℂ)
+
+/-- The entire function with spiked coefficients. -/
+noncomputable def entireFunBump (z : ℂ) : ℂ :=
+  ∑' j, coeffBump j * z ^ barrier j
+
+/-- Taylor section of the spiked series. -/
+noncomputable def sectionPolyBump (N : ℕ) : ℂ[X] :=
+  ∑ j ∈ Finset.range N, C (coeffBump j) * X ^ barrier j
+
+/-- Spiked term at the positive point of the polylog circle. -/
+noncomputable def termRealBump (c : ℝ) (N j : ℕ) : ℝ :=
+  Real.exp (-decayExpBump j) * (radius c N) ^ barrier j
+
+theorem bumpHeight_nonneg (j : ℕ) : 0 ≤ bumpHeight j := by
+  unfold bumpHeight
+  split_ifs with h
+  · apply mul_nonneg _ (psi_pos _).le
+    apply mul_nonneg (by positivity)
+    rcases Nat.eq_zero_or_pos j with rfl | hj
+    · simp [barrier]
+    · have hgap := barrier_gap_nonneg (j - 1)
+      have e : j - 1 + 1 = j := by omega
+      rw [e] at hgap
+      exact hgap
+  · exact le_rfl
+
+theorem bumpHeight_eq_zero_of_not_pow {j : ℕ}
+    (h : 2 ^ (Nat.log 2 j) ≠ j) : bumpHeight j = 0 := by
+  unfold bumpHeight
+  simp [h]
+
+theorem coeffBump_ne_zero (j : ℕ) : coeffBump j ≠ 0 := by
+  unfold coeffBump
+  exact_mod_cast (Real.exp_pos _).ne'
+
+theorem norm_coeffBump (j : ℕ) : ‖coeffBump j‖ = Real.exp (-decayExpBump j) := by
+  unfold coeffBump
+  rw [Complex.norm_real, Real.norm_eq_abs, abs_of_pos (Real.exp_pos _)]
+
+theorem norm_coeffBump_le (j : ℕ) : ‖coeffBump j‖ ≤ ‖coeff j‖ := by
+  rw [norm_coeffBump, norm_coeff]
+  apply Real.exp_monotone
+  unfold decayExpBump
+  have := bumpHeight_nonneg j
+  linarith
+
+theorem summable_termBump (z : ℂ) :
+    Summable fun j => coeffBump j * z ^ barrier j := by
+  apply Summable.of_norm_bounded
+    (g := fun j => ‖coeff j * z ^ barrier j‖)
+    (summable_norm_iff.mpr (summable_term z))
+  intro j
+  rw [norm_mul, norm_mul]
+  exact mul_le_mul_of_nonneg_right (norm_coeffBump_le j) (norm_nonneg _)
+
+theorem hasSum_entireFunBump (z : ℂ) :
+    HasSum (fun j => coeffBump j * z ^ barrier j) (entireFunBump z) :=
+  (summable_termBump z).hasSum
+
+theorem coeffBump_decay (R : ℝ) :
+    ∀ᶠ j in atTop, ‖coeffBump j‖ ≤ Real.exp (-(R * barrier j)) := by
+  filter_upwards [coeff_decay R] with j hj
+  exact le_trans (norm_coeffBump_le j) hj
+
+theorem termRealBump_nonneg (c : ℝ) (N j : ℕ) : 0 ≤ termRealBump c N j := by
+  unfold termRealBump radius
+  positivity
+
+theorem termRealBump_le (c : ℝ) (N j : ℕ) :
+    termRealBump c N j ≤ termReal c N j := by
+  unfold termRealBump termReal
+  apply mul_le_mul_of_nonneg_right _ (pow_nonneg (by unfold radius; positivity) _)
+  apply Real.exp_monotone
+  unfold decayExpBump
+  have := bumpHeight_nonneg j
+  linarith
+
+theorem termRealBump_eq_of_bump_zero {c : ℝ} {N j : ℕ}
+    (h : bumpHeight j = 0) : termRealBump c N j = termReal c N j := by
+  unfold termRealBump termReal decayExpBump
+  rw [h, add_zero]
+
+theorem summable_termRealBump (c : ℝ) (N : ℕ) :
+    Summable fun j => termRealBump c N j :=
+  Summable.of_nonneg_of_le (fun j => termRealBump_nonneg c N j)
+    (fun j => termRealBump_le c N j) (summable_termReal c N)
+
+/-- **Relative-decay ratio is unbounded** for the spiked coefficients:
+along `j = 2^k - 1` the ratio exceeds `k + 1`.  In particular
+`limsup ratio = ∞ > c` for every threshold `c`. -/
+theorem ratio_unbounded_bump (K : ℝ) :
+    ∃ j, K < (decayExpBump (j + 1) - decayExpBump j)
+      / (((barrier (j + 1) : ℝ) - barrier j) * psi j) := by
+  obtain ⟨k, hk⟩ := exists_nat_gt (max K 3)
+  have hkK : K < k := lt_of_le_of_lt (le_max_left _ _) hk
+  have hk3 : 3 < k := by
+    have h : (3 : ℝ) < k := lt_of_le_of_lt (le_max_right _ _) hk
+    exact_mod_cast h
+  set j := 2 ^ k - 1 with hj
+  have hj1 : j + 1 = 2 ^ k := by
+    rw [hj]
+    have h : 0 < 2 ^ k := pow_pos (by norm_num) k
+    omega
+  have hbump_j : bumpHeight j = 0 := by
+    apply bumpHeight_eq_zero_of_not_pow
+    have hlog : Nat.log 2 j < k := by
+      apply Nat.log_lt_of_lt_pow (by
+        rw [hj]
+        have h : 1 < 2 ^ k := Nat.one_lt_pow (by omega) (by norm_num)
+        omega)
+      rw [hj]
+      have h : 0 < 2 ^ k := pow_pos (by norm_num) k
+      omega
+    intro hpow
+    have hle : 2 ^ (Nat.log 2 j) ≤ 2 ^ (k - 1) :=
+      Nat.pow_le_pow_right (by norm_num) (by omega)
+    rw [hpow, hj] at hle
+    have h2k : 2 ^ k = 2 * 2 ^ (k - 1) := by
+      conv_lhs => rw [← Nat.sub_add_cancel (by omega : 1 ≤ k)]
+      rw [pow_succ]
+      ring
+    have hpos : 1 < 2 ^ (k - 1) := by
+      have h : 2 ^ 1 < 2 ^ (k - 1) :=
+        Nat.pow_lt_pow_right (by norm_num) (by omega)
+      omega
+    omega
+  have hbump_succ : bumpHeight (j + 1)
+      = (k + 1 : ℝ) * ((barrier (j + 1) : ℝ) - barrier j) * psi j := by
+    rw [hj1]
+    unfold bumpHeight
+    have hlog : Nat.log 2 (2 ^ k) = k := Nat.log_pow (by norm_num) k
+    rw [hlog]
+    split_ifs with hcon
+    · have e1 : 2 ^ k - 1 = j := rfl
+      rw [e1]
+    · exact absurd rfl hcon
+  have hgap_pos : 0 < (barrier (j + 1) : ℝ) - barrier j := by
+    have hgap := barrier_gap_lower j
+    have hlog : 1 < Real.log (j + 3 : ℝ) := by
+      apply one_lt_log_of_four_le
+      have hj' : (3 : ℝ) ≤ j := by
+        have h : 2 ^ 4 ≤ 2 ^ k := Nat.pow_le_pow_right (by norm_num) (by omega)
+        have hj3 : 3 ≤ j := by rw [hj]; omega
+        exact_mod_cast hj3
+      linarith
+    linarith
+  have hden_pos : 0 < ((barrier (j + 1) : ℝ) - barrier j) * psi j :=
+    mul_pos hgap_pos (psi_pos j)
+  refine ⟨j, ?_⟩
+  have hnum : (k + 1 : ℝ) * (((barrier (j + 1) : ℝ) - barrier j) * psi j)
+      ≤ decayExpBump (j + 1) - decayExpBump j := by
+    unfold decayExpBump
+    rw [decayExp_succ j, hbump_j, hbump_succ]
+    have hbase : 0 ≤ ((barrier (j + 1) : ℝ) - barrier j) * psi (j + 1) :=
+      mul_nonneg hgap_pos.le (psi_pos _).le
+    nlinarith [hbase]
+  rw [lt_div_iff₀ hden_pos]
+  calc K * (((barrier (j + 1) : ℝ) - barrier j) * psi j)
+      < (k + 1 : ℝ) * (((barrier (j + 1) : ℝ) - barrier j) * psi j) := by
+        apply mul_lt_mul_of_pos_right _ hden_pos
+        have hk' : (k : ℝ) < k + 1 := by linarith
+        linarith
+    _ ≤ decayExpBump (j + 1) - decayExpBump j := hnum
+
+/-- `ψ` increments by at most `1`: `ψ (N+1) ≤ ψ N + 1`. -/
+theorem psi_succ_le (N : ℕ) : psi (N + 1) ≤ psi N + 1 := by
+  have ha : 1 < Real.log (N + 16 : ℝ) := by
+    apply one_lt_log_of_four_le
+    have hN : (0 : ℝ) ≤ N := by positivity
+    linarith
+  have hb : Real.log (N + 16 : ℝ) ≤ Real.log (N + 17 : ℝ) := by
+    apply Real.log_le_log (by positivity)
+    have hN : (0 : ℝ) ≤ N := by positivity
+    linarith
+  have hdiff : Real.log (N + 17 : ℝ) - Real.log (N + 16 : ℝ) ≤ 1 := by
+    have e : Real.log (N + 17 : ℝ) - Real.log (N + 16 : ℝ)
+        = Real.log ((N + 17 : ℝ) / (N + 16)) := by
+      rw [Real.log_div (by positivity) (by positivity)]
+    rw [e]
+    calc Real.log ((N + 17 : ℝ) / (N + 16))
+        ≤ (N + 17 : ℝ) / (N + 16) - 1 :=
+          Real.log_le_sub_one_of_pos (by positivity)
+      _ ≤ 1 := by
+          rw [div_sub_one (by positivity : (N + 16 : ℝ) ≠ 0)]
+          rw [div_le_one (by positivity : (0 : ℝ) < N + 16)]
+          have hN : (0 : ℝ) ≤ N := by positivity
+          linarith
+  have hpsi : psi (N + 1) - psi N
+      = Real.log (Real.log (N + 17 : ℝ) / Real.log (N + 16 : ℝ)) := by
+    unfold psi
+    have e1 : ((N + 1 : ℕ) : ℝ) + 16 = N + 17 := by push_cast; ring
+    rw [e1, ← Real.log_div (by linarith) (by linarith)]
+  have hle : Real.log (Real.log (N + 17 : ℝ) / Real.log (N + 16 : ℝ)) ≤ 1 := by
+    calc Real.log (Real.log (N + 17 : ℝ) / Real.log (N + 16 : ℝ))
+        ≤ Real.log (N + 17 : ℝ) / Real.log (N + 16 : ℝ) - 1 :=
+          Real.log_le_sub_one_of_pos (div_pos (by linarith) (by linarith))
+      _ = (Real.log (N + 17 : ℝ) - Real.log (N + 16 : ℝ))
+            / Real.log (N + 16 : ℝ) := by
+          rw [sub_div, div_self (by linarith : Real.log (N + 16 : ℝ) ≠ 0)]
+      _ ≤ 1 / 1 := by
+          apply div_le_div₀ (by norm_num) (by linarith [hdiff]) (by norm_num) ha.le
+      _ = 1 := by norm_num
+  linarith
+
+/-- Baseline terms still increase from `N` to `N + 1` at polylog
+radius, eventually: the increment factor `c·ψ N - ψ (N+1)` is
+eventually nonnegative since `ψ (N+1) ≤ ψ N + 1` and `ψ N → ∞`. -/
+theorem termReal_le_termReal_succ_eventually {c : ℝ} (hc : 1 < c) :
+    ∀ᶠ N in atTop, termReal c N N ≤ termReal c N (N + 1) := by
+  have hpsi_ev : ∀ᶠ N in atTop, 1 / (c - 1) ≤ psi N :=
+    psi_tendsto_atTop.eventually (eventually_ge_atTop _)
+  filter_upwards [hpsi_ev] with N hpsi
+  rw [termReal_eq_exp, termReal_eq_exp]
+  apply Real.exp_monotone
+  have hsub := termExp_succ_sub c N N
+  have hgap := barrier_gap_nonneg N
+  have hc1 : 0 < c - 1 := by linarith
+  have hfactor : 0 ≤ c * psi N - psi (N + 1) := by
+    have h1 : 1 ≤ (c - 1) * psi N := by
+      have h := mul_le_mul_of_nonneg_left hpsi hc1.le
+      rwa [mul_div_cancel₀ _ hc1.ne'] at h
+    have h2 := psi_succ_le N
+    nlinarith [h1, h2]
+  have hinc : 0 ≤ termExp c N (N + 1) - termExp c N N := by
+    rw [hsub]
+    exact mul_nonneg hgap hfactor
+  linarith
+
+theorem sectionPolyBump_eval_radius (c : ℝ) (N : ℕ) :
+    (sectionPolyBump N).eval (radius c N : ℂ)
+      = ((∑ j ∈ Finset.range N, termRealBump c N j : ℝ) : ℂ) := by
+  unfold sectionPolyBump
+  rw [eval_finsetSum, Complex.ofReal_sum]
+  apply Finset.sum_congr rfl
+  intro j _
+  simp only [eval_mul, eval_C, eval_pow, eval_X]
+  unfold coeffBump termRealBump
+  push_cast
+  ring
+
+theorem entireFunBump_radius (c : ℝ) (N : ℕ) :
+    entireFunBump (radius c N : ℂ)
+      = ((∑' j, termRealBump c N j : ℝ) : ℂ) := by
+  unfold entireFunBump
+  rw [Complex.ofReal_tsum]
+  apply tsum_congr
+  intro j
+  unfold coeffBump termRealBump
+  push_cast
+  ring
+
+/-- **Rouché tail domination still fails for the spiked series**,
+for every `c > 1` and all large `N`, despite the unbounded
+relative-decay ratio.  The section is at most the §3 section; a
+non-spike tail term at index `N` or `N + 1` beats it. -/
+theorem not_rouche_tail_domination_bump_eventually {c : ℝ} (hc : 1 < c) :
+    ∀ᶠ N in atTop,
+      ¬ ‖entireFunBump (radius c N : ℂ)
+          - (sectionPolyBump N).eval (radius c N : ℂ)‖
+        < ‖(sectionPolyBump N).eval (radius c N : ℂ)‖ := by
+  filter_upwards [section_lt_term_eventually hc,
+    termReal_le_termReal_succ_eventually hc, eventually_ge_atTop 4]
+    with N hsec hmono hN hdom
+  -- A non-spike index `j ∈ {N, N+1}` whose baseline term beats the section.
+  obtain ⟨j, hjN, hjbump, hjterm⟩ :
+      ∃ j, N ≤ j ∧ bumpHeight j = 0 ∧ termReal c N N ≤ termReal c N j := by
+    by_cases hspike : bumpHeight N = 0
+    · exact ⟨N, le_rfl, hspike, le_rfl⟩
+    · refine ⟨N + 1, by omega, ?_, hmono⟩
+      apply bumpHeight_eq_zero_of_not_pow
+      intro hpow
+      -- `N` is a spike index `≥ 4`, so `N + 1` is not a power of two.
+      have hNpow : 2 ^ (Nat.log 2 N) = N := by
+        by_contra hne
+        exact hspike (bumpHeight_eq_zero_of_not_pow hne)
+      set a := Nat.log 2 N with ha
+      have ha2 : 2 ≤ a := by
+        by_contra hlt
+        interval_cases a <;> simp at hNpow <;> omega
+      have hlog : Nat.log 2 (N + 1) = a := by
+        apply Nat.log_eq_of_pow_le_of_lt_pow
+        · rw [hNpow]; omega
+        · have h1 : N + 1 < 2 ^ (a + 1) := by
+            rw [pow_succ, ← hNpow]
+            have h2 : 1 < N := by omega
+            nlinarith [h2]
+          exact h1
+      rw [hlog] at hpow
+      omega
+  have hsum := summable_termRealBump c N
+  have hsplit := hsum.sum_add_tsum_nat_add N
+  have htail_summable : Summable fun i => termRealBump c N (i + N) :=
+    (summable_nat_add_iff N).mpr hsum
+  have htail_ge : termReal c N N ≤ ∑' i, termRealBump c N (i + N) := by
+    have h := htail_summable.sum_le_tsum {j - N}
+      (fun i _ => termRealBump_nonneg c N (i + N))
+    rw [Finset.sum_singleton] at h
+    have e : j - N + N = j := by omega
+    rw [e, termRealBump_eq_of_bump_zero hjbump] at h
+    exact le_trans hjterm h
+  have hsection_le : ∑ i ∈ Finset.range N, termRealBump c N i
+      ≤ ∑ i ∈ Finset.range N, termReal c N i :=
+    Finset.sum_le_sum fun i _ => termRealBump_le c N i
+  have hsection_nonneg : 0 ≤ ∑ i ∈ Finset.range N, termRealBump c N i :=
+    Finset.sum_nonneg fun i _ => termRealBump_nonneg c N i
+  have htail_nonneg : 0 ≤ ∑' i, termRealBump c N (i + N) :=
+    le_trans (termReal_nonneg c N N) htail_ge
+  rw [entireFunBump_radius, sectionPolyBump_eval_radius,
+    ← Complex.ofReal_sub, Complex.norm_real, Complex.norm_real,
+    Real.norm_eq_abs, Real.norm_eq_abs,
+    abs_of_nonneg hsection_nonneg] at hdom
+  have hdiff : (∑' i, termRealBump c N i)
+      - ∑ i ∈ Finset.range N, termRealBump c N i
+      = ∑' i, termRealBump c N (i + N) := by linarith [hsplit]
+  rw [hdiff, abs_of_nonneg htail_nonneg] at hdom
+  linarith [hsec, htail_ge, hsection_le, hdom]
+
+/-- Packaged obstruction: an entire barrier-supported series, all
+coefficients nonzero, super-geometric decay, **unbounded**
+relative-decay ratio (`limsup = ∞`), for which Rouché tail
+domination at every polylog radius exponent `c > 1` eventually
+fails.  So `limsup ratio > 1` — even `= ∞` — does not revive
+candidate 1; block/`liminf` relative control is the exact residual.
+The unrestricted Erdős #517 statement is NOT proved here. -/
+theorem exists_entire_barrier_limsup_ratio_no_rouche :
+    (∀ j, coeffBump j ≠ 0)
+      ∧ (∀ z, HasSum (fun j => coeffBump j * z ^ barrier j)
+          (entireFunBump z))
+      ∧ (∀ R : ℝ, ∀ᶠ j in atTop,
+          ‖coeffBump j‖ ≤ Real.exp (-(R * barrier j)))
+      ∧ (∀ K : ℝ, ∃ j, K < (decayExpBump (j + 1) - decayExpBump j)
+          / (((barrier (j + 1) : ℝ) - barrier j) * psi j))
+      ∧ (∀ c : ℝ, 1 < c → ∀ᶠ N in atTop,
+          ¬ ‖entireFunBump (radius c N : ℂ)
+              - (sectionPolyBump N).eval (radius c N : ℂ)‖
+            < ‖(sectionPolyBump N).eval (radius c N : ℂ)‖) :=
+  ⟨coeffBump_ne_zero, hasSum_entireFunBump, coeffBump_decay,
+    ratio_unbounded_bump,
+    fun _c hc => not_rouche_tail_domination_bump_eventually hc⟩
+
+#print axioms ratio_unbounded_bump
+#print axioms psi_succ_le
+#print axioms not_rouche_tail_domination_bump_eventually
+#print axioms exists_entire_barrier_limsup_ratio_no_rouche
+
 #print axioms dominant_monomial_countRoots
 #print axioms coeff_ne_zero
 #print axioms hasSum_entireFun
