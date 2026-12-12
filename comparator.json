@@ -2,9 +2,9 @@
   "challenge_module": "Challenge",
   "solution_module": "Solution",
   "theorem_names": [
-    "Erdos517.erdos_517.variants.finite_order",
-    "Erdos517.erdos_517.variants.finite_lower_order",
-    "Erdos517.erdos_517.variants.fejer_of_finite_order"
+    "Erdos517.infinite_preimage_of_fejer_gaps",
+    "Erdos517.erdos_517.variants.fejer",
+    "Erdos517.fejer_g_constant"
   ],
   "definition_names": [
     "HasFabryGaps",

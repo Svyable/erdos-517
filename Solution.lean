@@ -1,3 +1,3 @@
 module
 
-public import Erdos517.LowerOrder
+public import Erdos517.Biernacki

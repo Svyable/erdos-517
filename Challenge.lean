@@ -6,21 +6,22 @@ public import Mathlib.Analysis.SpecialFunctions.Pow.Real
 public import Mathlib.Analysis.Complex.Basic
 
 /-!
-# Erdős Problem 517, finite-order case: the statement
+# Erdős Problem 517, Fejér-gap variant: the statement
 
 Erdős Problem 517 asks whether an entire function `f(z) = ∑ aₖ z^{nₖ}` with every `aₖ ≠ 0` and
-`nₖ / k → ∞` (Fabry gaps) takes every value infinitely often. It is open. The statement below adds
-the hypothesis that `f` has finite order, stated as `‖f z‖ ≤ C exp (‖z‖ ^ ρ)` for a natural `ρ`;
-under that hypothesis the answer is yes (Pólya, Math. Z. 29 (1929)).
+`nₖ / k → ∞` (Fabry gaps) takes every value infinitely often. It is open. The statement below is
+the Fejér-gap variant: `n` has Fejér gaps if `∑ 1 / nₖ < ∞`. Under that hypothesis the answer is
+yes, with no growth hypothesis on `f` — this is the classical theorem of Biernacki (1928).
 
-`HasFabryGaps` and the shape of the statement are copied from Formal Conjectures
+`HasFabryGaps`, `HasFejerGaps` and the shape of the statement are copied from Formal Conjectures
 (`FormalConjecturesForMathlib/Analysis/HasGaps.lean` and `FormalConjectures/ErdosProblems/517.lean`,
-Apache-2.0, The Formal Conjectures Authors); only the finite-order hypothesis `hord` is new.
+Apache-2.0, The Formal Conjectures Authors). The `fejer` statement below is the Formal
+Conjectures `erdos_517.variants.fejer` statement verbatim.
 -/
 
 @[expose] public section
 
-open Set Filter Topology
+open Polynomial Set Filter Topology
 
 /-- A sequence of natural numbers `n₀ < n₁ < ...` is said to have Fabry gaps if `nₖ / k → ∞`.
 This is the terminology adopted in [Wa01] and some other sources. -/
@@ -33,28 +34,29 @@ def HasFejerGaps (n : ℕ → ℕ) : Prop := StrictMono n ∧ Summable (fun k =>
 
 namespace Erdos517
 
-/-- **Erdős 517, finite-order case (Pólya 1929).** -/
-theorem erdos_517.variants.finite_order {f : ℂ → ℂ} {n : ℕ → ℕ} (hn : HasFabryGaps n)
+/-- **Biernacki (1928), Fejér case.** A lacunary entire series with Fejér gaps takes every
+value infinitely often. -/
+theorem infinite_preimage_of_fejer_gaps {f : ℂ → ℂ} {n : ℕ → ℕ} (hn : HasFejerGaps n)
     {a : ℕ → ℂ} (ha : ∀ k, a k ≠ 0) (hf : ∀ z, HasSum (fun k => a k * z ^ n k) (f z))
-    (hord : ∃ (ρ : ℕ) (C : ℝ), ∀ z, ‖f z‖ ≤ C * Real.exp (‖z‖ ^ ρ)) (z : ℂ) :
+    (w : ℂ) :
+    {x : ℂ | f x = w}.Infinite := by
+  sorry
+
+/-- If `f(z) = ∑ aₖzⁿₖ` is an entire function (with `aₖ ≠ 0` for all `k`) such that
+`∑ 1 / nₖ < ∞`, then `f` assumes every value infinitely often. This theorem is proved
+in [Bi28]. -/
+theorem erdos_517.variants.fejer {f : ℂ → ℂ} {n : ℕ → ℕ} (hn : HasFejerGaps n) {a : ℕ → ℂ}
+    (ha : ∀ k, a k ≠ 0) (hf : ∀ z, HasSum (fun k => a k * z ^ n k) (f z)) (z : ℂ) :
     {x : ℂ | f x = z}.Infinite := by
   sorry
 
-/-- Finite lower order suffices; exact statement from Formal Conjectures PR #9698
-(The Formal Conjectures Authors, Apache-2.0), crediting Sons (1970), Corollary 5. -/
-theorem erdos_517.variants.finite_lower_order {f : ℂ → ℂ} {n : ℕ → ℕ} (hn : HasFabryGaps n)
+/-- **The `g`-constant corollary.** If a lacunary Fejér entire function `f` admits a
+representation `f z = P.eval z * Complex.exp (g z)` with `P` a polynomial, then `g` is
+constant. -/
+theorem fejer_g_constant {f : ℂ → ℂ} {n : ℕ → ℕ} (hn : HasFejerGaps n)
     {a : ℕ → ℂ} (ha : ∀ k, a k ≠ 0) (hf : ∀ z, HasSum (fun k => a k * z ^ n k) (f z))
-    (hlower : ∃ ρ : ℝ, 0 < ρ ∧ ∀ R : ℝ, ∃ r : ℝ,
-      1 ≤ r ∧ R ≤ r ∧ ∀ w : ℂ, ‖w‖ = r → ‖f w‖ ≤ Real.exp (r ^ ρ)) (z : ℂ) :
-    {x : ℂ | f x = z}.Infinite := by
-  sorry
-
-/-- **Fejér gaps with finite order.** This is a corollary of the finite-order result,
-not the unrestricted Fejér-gap theorem. -/
-theorem erdos_517.variants.fejer_of_finite_order {f : ℂ → ℂ} {n : ℕ → ℕ} (hn : HasFejerGaps n)
-    {a : ℕ → ℂ} (ha : ∀ k, a k ≠ 0) (hf : ∀ z, HasSum (fun k => a k * z ^ n k) (f z))
-    (hord : ∃ (ρ : ℕ) (C : ℝ), ∀ z, ‖f z‖ ≤ C * Real.exp (‖z‖ ^ ρ)) (z : ℂ) :
-    {x : ℂ | f x = z}.Infinite := by
+    {P : ℂ[X]} {g : ℂ → ℂ} (hfg : ∀ z, f z = P.eval z * Complex.exp (g z)) :
+    ∃ c, ∀ z, g z = c := by
   sorry
 
 end Erdos517
