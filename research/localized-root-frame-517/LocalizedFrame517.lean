@@ -37,7 +37,8 @@ theorem combine_frame {n k b e v w : ℝ}
   have hv' := mul_le_mul_of_nonneg_left hv (show 0 ≤ 2*b by positivity)
   have hw' := mul_le_mul_of_nonneg_left hw (show 0 ≤ 2/b by positivity)
   have hwb : 2/b*(24*b^2*e) = 48*b*e := by
-    field_simp [ne_of_gt hb] <;> ring
+    field_simp [ne_of_gt hb]
+    ring
   rw [hwb] at hw'
   have hsum : 2*b*v+2/b*w ≤ 96*b*e := by linarith only [hv', hw']
   calc
