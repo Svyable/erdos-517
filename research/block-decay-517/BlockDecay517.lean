@@ -60,6 +60,8 @@ import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.FieldSimp
 import Mathlib.Tactic.Positivity
 import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.Nlinarith
 
 namespace BlockDecay517
 
@@ -106,20 +108,15 @@ theorem tail_sum_le_of_increment_le {ℓ : ℕ → ℝ} {η : ℝ} (hη : 0 < η
     calc Real.exp (ℓ (a + 1 + k))
         ≤ Real.exp (ℓ a - (k + 1) * η) := Real.exp_le_exp.mpr hle
       _ = Real.exp (ℓ a) * Real.exp (-η) ^ (k + 1) := by
-          rw [Real.exp_sub, Real.exp_nat_mul]
-          congr 1
-          · rfl
-          · rw [show (-η) * (k + 1 : ℕ) = -((k + 1 : ℕ) * η) by
-              push_cast; ring]
-            rw [Real.exp_neg, Real.exp_nat_mul]
-            field_simp
+          rw [show ℓ a - (k + 1) * η = ℓ a + ((k + 1 : ℕ) : ℝ) * (-η) by
+            push_cast; ring, Real.exp_add, Real.exp_nat_mul]
   calc ∑ k ∈ Finset.range L, Real.exp (ℓ (a + 1 + k))
       ≤ ∑ k ∈ Finset.range L,
           Real.exp (ℓ a) * Real.exp (-η) ^ (k + 1) :=
         Finset.sum_le_sum fun k _ => hterm k
     _ = Real.exp (ℓ a) * (Real.exp (-η)
           * ∑ k ∈ Finset.range L, Real.exp (-η) ^ k) := by
-        rw [Finset.mul_sum]
+        rw [Finset.mul_sum, Finset.mul_sum]
         apply Finset.sum_congr rfl
         intro k _
         rw [pow_succ]
@@ -127,10 +124,12 @@ theorem tail_sum_le_of_increment_le {ℓ : ℕ → ℝ} {η : ℝ} (hη : 0 < η
     _ ≤ Real.exp (ℓ a) * (Real.exp (-η) / (1 - Real.exp (-η))) := by
         apply mul_le_mul_of_nonneg_left _ (Real.exp_pos _).le
         rw [geom_sum_eq (ne_of_lt hr) L]
-        rw [div_le_div_iff₀ (by linarith : (0:ℝ) < 1 - Real.exp (-η))
-          (by linarith : (0:ℝ) < 1 - Real.exp (-η))]
         have hpow : Real.exp (-η) ^ L ≤ 1 :=
           pow_le_one₀ hr0 hr.le
+        have hr1 : (0:ℝ) < 1 - Real.exp (-η) := by linarith
+        rw [div_le_iff₀ hr1]
+        have hne : Real.exp (-η) - 1 ≠ 0 := by linarith [hr]
+        field_simp
         nlinarith [hr0, hpow, Real.exp_pos (-η)]
 
 /-- Telescoping lower bound: uniform positive increments give
@@ -165,10 +164,13 @@ theorem term_gt_of_block_recovery {ℓ : ℕ → ℝ} {η B : ℝ}
     (hrec : ∀ j, M ≤ j → j < M + L → η ≤ ℓ (j + 1) - ℓ j)
     (hLB : B < L * η) :
     ℓ a < ℓ (M + L) := by
-  have hge : ℓ M + L * η ≤ ℓ (M + L) := by
+  have key : ∀ L : ℕ, (∀ j, M ≤ j → j < M + L →
+        η ≤ ℓ (j + 1) - ℓ j) → ℓ M + L * η ≤ ℓ (M + L) := by
+    intro L
     induction L with
-    | zero => simp
+    | zero => intro _; simp
     | succ L ih =>
+      intro hrec
       have ih' : ℓ M + L * η ≤ ℓ (M + L) :=
         ih (fun j hj1 hj2 => hrec j hj1 (by omega))
       have hstep := hrec (M + L) (by omega) (by omega)
@@ -176,6 +178,7 @@ theorem term_gt_of_block_recovery {ℓ : ℕ → ℝ} {η B : ℝ}
       rw [heq]
       push_cast
       linarith
+  have hge : ℓ M + L * η ≤ ℓ (M + L) := key L hrec
   push_cast at hLB
   linarith
 
