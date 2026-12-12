@@ -1,0 +1,20 @@
+name: Large-modulus Fourier wall
+on:
+  push:
+    paths:
+      - 'research/large-modulus-fourier-wall/**'
+      - '.github/workflows/large-modulus-fourier-wall.yml'
+  pull_request:
+    paths:
+      - 'research/large-modulus-fourier-wall/**'
+      - '.github/workflows/large-modulus-fourier-wall.yml'
+permissions:
+  contents: read
+jobs:
+  exact-finite-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Exact integer and Gaussian-integer checks
+        run: python3 research/large-modulus-fourier-wall/large_modulus_moments.py
