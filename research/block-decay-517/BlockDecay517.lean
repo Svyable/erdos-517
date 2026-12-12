@@ -55,7 +55,7 @@ is made for any coefficient sequence here.
 -/
 import Mathlib.Analysis.SpecialFunctions.Exp
 import Mathlib.Algebra.Order.BigOperators.Group.Finset
-import Mathlib.Algebra.GeomSum
+import Mathlib.Algebra.Field.GeomSum
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.FieldSimp
 import Mathlib.Tactic.Positivity
