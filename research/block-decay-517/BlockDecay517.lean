@@ -123,13 +123,13 @@ theorem tail_sum_le_of_increment_le {ℓ : ℕ → ℝ} {η : ℝ} (hη : 0 < η
     _ ≤ Real.exp (ℓ a) * (Real.exp (-η) / (1 - Real.exp (-η))) := by
         apply mul_le_mul_of_nonneg_left _ (Real.exp_pos _).le
         rw [geom_sum_eq (ne_of_lt hr) L]
-        have hpow : Real.exp (-η) ^ L ≤ 1 :=
-          pow_le_one₀ hr0 hr.le
         have hr1 : (0:ℝ) < 1 - Real.exp (-η) := by linarith
-        rw [le_div_iff₀ hr1]
-        have hne : Real.exp (-η) - 1 ≠ 0 := by linarith [hr]
-        field_simp
-        nlinarith [hr0, hpow, Real.exp_pos (-η)]
+        have heq : (Real.exp (-η) ^ L - 1) / (Real.exp (-η) - 1)
+            = (1 - Real.exp (-η) ^ L) / (1 - Real.exp (-η)) := by
+          rw [div_eq_div_iff (by linarith [hr]) (by linarith [hr])]
+          ring
+        rw [heq, mul_div_assoc, div_le_div_right hr1]
+        nlinarith [mul_nonneg hr0 (pow_nonneg hr0 L)]
 
 /-- Telescoping lower bound: uniform positive increments give
 linear growth of term logs (recovery after a block). -/
