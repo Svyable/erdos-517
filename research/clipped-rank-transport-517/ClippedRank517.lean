@@ -19,8 +19,11 @@ theorem variance_inversion {v l x : ℝ} (hv : 0 ≤ v) (hl : 0 ≤ l) (hx : 0 �
   have hsq := Real.sq_sqrt hs
   have hle : 2 * x + l ≤ Real.sqrt (v + l ^ 2) := by linarith
   have hn : 0 ≤ 2 * x + l := by positivity
-  have hp := mul_nonneg (sub_nonneg.mpr hle) (add_nonneg (Real.sqrt_nonneg _) hn)
-  nlinarith
+  have h₁ : 0 ≤ Real.sqrt (v + l ^ 2) - (2 * x + l) := sub_nonneg.mpr hle
+  have h₂ : 0 ≤ Real.sqrt (v + l ^ 2) + (2 * x + l) :=
+    add_nonneg (Real.sqrt_nonneg _) hn
+  have hp := mul_nonneg h₁ h₂
+  nlinarith only [hsq, hp]
 
 end ClippedRank517
 
