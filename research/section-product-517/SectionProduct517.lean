@@ -16,7 +16,7 @@ theorem prod_le_pow (ρ : Nat) : ∀ (l : List Nat), (∀ a ∈ l, a ≤ ρ) →
         prod_le_pow ρ l (fun b hb => h b (by simp [hb]))
       calc (a :: l).prod = a * l.prod := rfl
         _ ≤ ρ * ρ ^ l.length := Nat.mul_le_mul ha hl
-        _ = ρ ^ (l.length + 1) := (pow_succ' ρ l).symm
+        _ = ρ ^ (l.length + 1) := by rw [Nat.pow_succ, Nat.mul_comm]
         _ = ρ ^ (a :: l).length := rfl
 
 /-- Falsifier: no section-count-free bound even with each factor = 2. -/
@@ -26,7 +26,7 @@ theorem no_uniform_bound : ∀ B : Nat, ∃ J : Nat, B < 2 ^ J := by
   induction B with
   | zero => simp
   | succ n ih =>
-      have h : 2 ^ (n + 1) = 2 * 2 ^ n := pow_succ' 2 n
+      have h : 2 ^ (n + 1) = 2 * 2 ^ n := by rw [Nat.pow_succ, Nat.mul_comm]
       omega
 
 /-- Boundary: ρ=1 sections are free at any count. -/
