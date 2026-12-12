@@ -17,4 +17,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Exact integer and Gaussian-integer checks
-        run: python3 research/large-modulus-fourier-wall/large_modulus_moments.py
+        run: |
+          python3 research/large-modulus-fourier-wall/large_modulus_moments.py
+          python3 research/large-modulus-fourier-wall/weighted_moment_wall.py
