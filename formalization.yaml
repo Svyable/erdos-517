@@ -8,7 +8,7 @@ project:
     and n_k / k → ∞, takes every complex value infinitely often. The problem is open. This project
     proves in Lean the Fejér-gap variant: if Σ 1/n_k < ∞ then f takes every value infinitely
     often, with no growth hypothesis on f. This is the classical theorem of Biernacki (1928),
-    formalized here in Lean for the first time. The statement is the Formal Conjectures
+    formalized here in Lean. An earlier Lean proof of the same Formal Conjectures variant by Connor Anderson (lefttosolve2/open-math-agents PR #8342, 27 November 2026) is recorded under related_formalizations; no first-formalization or priority claim is made. The statement is the Formal Conjectures
     erdos_517.variants.fejer statement verbatim, using the Formal Conjectures definition
     HasFejerGaps. The Lean proof is AI-generated; the mathematical result is Biernacki's.
     No novelty is claimed for the mathematics.
@@ -56,6 +56,13 @@ related_formalizations:
       Challenge.lean are copied verbatim from Formal Conjectures
       (FormalConjecturesForMathlib/Analysis/HasGaps.lean, Apache-2.0). The theorem here is
       exactly that Fejér-gap variant; it does not prove erdos_517.
+  - id: "https://github.com/lefttosolve2/open-math-agents/pull/8342"
+    relationship: "other"
+    note: >-
+      Earlier Lean proof of Erdos517.erdos_517.variants.fejer by Connor Anderson,
+      merged 27 November 2026 (proofs/Erdos517.erdos_517.variants.fejer.lean in
+      lefttosolve2/open-math-agents). It predates this package; no priority or
+      first-formalization claim is made for the present formalization.
 
 status:
   scope: >-
@@ -88,7 +95,8 @@ automation:
   spend_usd: "subscription-based"
   notes: >-
     The Lean proof is AI-generated. The mathematical result is Biernacki's (1928); this is
-    a first Lean formalization of a classical argument, not novel mathematics.
+    a Lean formalization of a classical argument, not novel mathematics and not the
+    first Lean formalization of the variant (see related_formalizations).
 
 fidelity:
   divergences: >-
