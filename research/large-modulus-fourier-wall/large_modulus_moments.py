@@ -49,7 +49,7 @@ def check(weights, N):
         variance_times_q = q * residue_energy(ones, q) - k * k
         assert variance_times_q == q * (k + 2 * c) - k * k
     assert extra == sum(
-        1 for n, m in combinations(weights, 2) if abs(n - m) > N / 2
+        1 for n, m in combinations(weights, 2) if 2 * abs(n - m) > N
     )
     assert len(exceptional) <= min(N - N // 2, k * (k - 1) // 2)
     return len(exceptional), extra
@@ -85,7 +85,7 @@ if __name__ == "__main__":
     w.update({2 ** 18: 5, 2 ** 19: -7})
     pairs = list(combinations(sorted(w), 2))
     wide = {m - n for n, m in pairs if m - n > N // 2}
-    assert len(wide) < 300 and len(w) * len(w) < N / 8
+    assert len(wide) < 300 and 8 * len(w) * len(w) < N
     for q in sorted(wide) + [N // 2 + 1, N // 2 + 7, N - 1, N]:
         assert residue_energy(w, q) == wide_pair_energy(w, q)
     exceptional = len(wide)
