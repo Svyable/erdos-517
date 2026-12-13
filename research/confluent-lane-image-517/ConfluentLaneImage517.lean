@@ -278,11 +278,11 @@ theorem two_slots_confluent_rank_two {K : Type*} [Field K] [CharZero K] :
   · intro h
     have h' := (himg 0 0 1 1).mp h
     have h2 : (2 : K) = 0 := by linear_combination h'.2
-    exact (Nat.cast_ne_zero.mpr (by norm_num : (2 : ℕ) ≠ 0)) (by simpa using h2)
+    exact (Nat.cast_ne_zero.mpr (by norm_num : (2 : ℕ) ≠ 0)) (by push_cast; exact h2)
   · intro h
     have h' := (himg 1 (-1) 0 0).mp h
     have h2 : (2 : K) = 0 := by linear_combination -h'.1
-    exact (Nat.cast_ne_zero.mpr (by norm_num : (2 : ℕ) ≠ 0)) (by simpa using h2)
+    exact (Nat.cast_ne_zero.mpr (by norm_num : (2 : ℕ) ≠ 0)) (by push_cast; exact h2)
 
 #print axioms deriv_equivariant
 #print axioms euler_singleton
