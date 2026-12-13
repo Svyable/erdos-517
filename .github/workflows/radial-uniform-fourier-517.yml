@@ -1,0 +1,21 @@
+name: Verify 517 radial uniform Fourier wall
+on:
+  pull_request:
+    paths: ['research/radial-uniform-fourier-517/**', '.github/workflows/radial-uniform-fourier-517.yml']
+  push:
+    branches: [research/radial-uniform-fourier-517]
+    paths: ['research/radial-uniform-fourier-517/**', '.github/workflows/radial-uniform-fourier-517.yml']
+  workflow_dispatch:
+permissions: {contents: read}
+jobs:
+  exact-head:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
+        with: {build: false}
+      - run: bash research/radial-uniform-fourier-517/verify.sh
