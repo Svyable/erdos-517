@@ -18,7 +18,7 @@ theorem interior_convolution (u h : ℕ → ℂ) (N d n : ℕ)
   intro i hi
   have hi' : i < d + 1 := Finset.mem_range.mp hi
   have hc := interior_shift N d n i (by omega) hlo hhi
-  rw [if_pos hc]
+  simp [hc]
 
 end SharedCancellation517
 
