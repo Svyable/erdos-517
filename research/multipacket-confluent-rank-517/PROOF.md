@@ -80,6 +80,31 @@ The bound holds simultaneously for ALL theta. If C=0 there are no collisions and
 
 For M<=cN with fixed c, K=o(N) (from global zero upper support density), (5) bounds the number of q with W_bad>eta W by C(K-1)/eta (W>0). With unweighted w_j=1 the same applies to |B_q|. Take eta=sqrt(max(1,C(K-1))/N), tending to zero when C bounded and K=o(N). Outside a union of o(N) moduli, both the deletion count is o(K) and the weighted angular energy error is o(W) uniformly in theta. The weights can be any fixed per-N weights; they must not be chosen separately for each modulus. The conclusion applies to every actual support subset in [0,M] through (6). This is a global-prefix consequence of Fabry sparsity, not an assumption of large relative gaps. It only supplies well-conditioned singleton columns, not a positive target determinant or a cyclic root packet of the actual Taylor section for those moduli. Virtual evaluation circles always exist but need not annihilate T_d.
 
+## 4b. Exact and approximate root-packet extraction obstruction
+
+There is a stronger consequence of (5)-(7): exact full root packets at comparable moduli are incompatible with good collision deletion on the ACTUAL prefix, not merely unproved to coexist.
+
+Let T_d have T_d(0)!=0 and support J in [0,d]. If it vanishes at every point r exp(i theta) zeta^ell of a nonzero q-grid, all its residue-lane sums vanish by the invertible Fourier transform. Any singleton lane with a nonzero coefficient contradicts this, regardless of radius or angle. In particular the constant lane must contain another exponent divisible by q. By the per-index divisor count in section 4, at most floor(d/N)(|J|-1) moduli in [N,2N] can possibly have a full q-packet of roots at ANY nonzero radius/angle. If d<=cN and |J|=o(N), this is o(N), so exact full packet extraction is impossible on all but o(N) moduli. In fact it is impossible at every modulus having even one singleton column. This statement is uniform over radii and angles and requires no estimate on the coefficients.
+
+Approximate packets also have an explicit wall with no extra square-root-of-support loss. Put z_ell=r exp(i theta) zeta^ell, and let beta_ell=z_ell(1+u_ell) with arbitrary complex u_ell and |u_ell|<=delta. Use the normalized discrete vector norm ||v||_(q,2)=(q^(-1) sum_ell |v_ell|²)^(1/2), W=sum_(n in J)|a_n|² r^(2n)>0 and C=floor(d/N). The finite binomial expansion at each node gives the exact vector identity
+    T_d(beta_ell)-T_d(z_ell)
+       = sum_(h=1)^d u_ell^h sum_(n in J) binom(n,h) a_n z_ell^n.
+For each h, discrete Fourier orthogonality and the lane size bound C+1 give
+    ||(sum_n binom(n,h) a_n z_ell^n)_ell||_(q,2)
+       <= sqrt(C+1) binom(d,h) sqrt(W),
+since binom(n,h)<=binom(d,h) for n<=d (zero for n<h). Multiplication by the diagonal vector u_ell^h costs at most delta^h in this norm. The triangle inequality and binomial theorem therefore prove
+    ||(T_d(beta_ell)-T_d(z_ell))_ell||_(q,2)
+       <= sqrt(C+1) ((1+delta)^d-1) sqrt(W).            (8)
+This holds for all perturbations simultaneously; it does not require their phases or errors to be independent. Unlike bounding each point separately by the coefficient l1 norm, it loses only the bounded maximal residue multiplicity, not sqrt(|J|).
+
+If T_d(beta_ell)=0 for every ell and W_bad<=eta W with eta<1, (7)-(8) imply the necessary inequality
+    (1+delta)^d - 1 >= sqrt((1-eta)/(C+1)),
+and hence
+    d delta >= log(1+sqrt((1-eta)/(C+1))).               (9)
+The last step follows from log(1+delta)<=delta. Here d>=1; a nonzero constant has no roots at all. The beta_ell are not assumed distinct, so this is also a wall for arbitrary choices of nearest roots. With d comparable to N and global zero upper support density, the good weighted moduli of section 4 force a positive lower bound on d times the maximal relative root displacement, for every angular offset. The weighted good set is for a FIXED radius or fixed per-N coefficient weights, not uniformly for all radii; the exact singleton obstruction above is uniform for all radii. The perturbations can be complex and change both radial and angular coordinates.
+
+This closes a tempting but false joint-extraction route: good collision moduli cannot simultaneously supply exact full section-root packets, and at a fixed radius cannot supply full packets at relative error o(1/d). Approximate annihilation must instead allow larger geometric errors, omit some nodes with a quantitatively controlled rank loss, or use non-cyclic actual root configurations. It is not enough to assume a phase-stable minor for a virtual evaluation circle and call it an actual Taylor-section constraint.
+
 ## 5. Exact arbitrary-phase obstruction with actual Taylor repairs
 
 Distinct packet radii alone do not give (2). In the t variable take s_1=1, s_2=2, s_3=-3, all with multiplicity one and different moduli. For the three exponents k=4,5,7 in lane zero,
@@ -90,4 +115,4 @@ This is zero on all three packets. The first two columns are independent (divide
 
 Exact integer regression executed: 450 determinant bounds (406 confluent and 154 zero-exponent subcases), 80 phase walls, 120 finite-field Fourier rank decompositions, 500 weighted incidence budgets and 20,828 energy bounds across 10,414 modulus fixtures. Exact integer regression verifies the determinant bound with log(x/y)>= (x-y)/x for x>=y>0 (integrate 1/t from y to x), hence rational lower bounds for integer packet radii, including confluent rows and zero exponent. It also checks the distinct-radius phase wall, actual residue ranks on finite-field cyclic packets, weighted divisor incidence, and angular Gram-energy bounds by exact residue sums for real integer coefficients. Tests do not establish the real exponential determinant theorem; that proof is written above. Four Lean candidates isolate the exact cubic repair relation, finite dual annihilation/transport, unit-phase chord bound and weighted incidence summation, not the analytic determinant proof. Local lean/lake unavailable; strict exact-head CI and named standard-axiom audit required.
 
-Residual decisive gap: extract actual packet geometry (or replace it by a stable approximate annihilation estimate) AND a positive actual target minor on one fixed globally zero-upper-density F. Good moduli for collision transport cannot be assumed good for its actual roots or for target alignment; (5) does not supply that joint extraction. The proof of #517 and its full dependency closure remain open. No GRH transfer premise, external search, priority claim, merge, registry or FC action.
+Residual decisive gap: exact full-packet extraction at good comparable moduli is now ruled out by section 4b, as is o(1/d) full-packet approximation at fixed-radius weighted good moduli. Seek a controlled partial-packet or non-cyclic actual-root dual and a positive target minor on one fixed globally zero-upper-density F. The actual geometry and target alignment cannot be inferred from collision sparsity. The proof of #517 and its full dependency closure remain open. No GRH transfer premise, external search, priority claim, merge, registry or FC action.
