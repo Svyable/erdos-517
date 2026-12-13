@@ -61,7 +61,7 @@ theorem unit_power_sub_le (z : ℂ) (hz : ‖z‖ = 1) (n : ℕ) :
       ‖z * (z ^ n - 1) + (z - 1)‖ ≤
           ‖z * (z ^ n - 1)‖ + ‖z - 1‖ := norm_add_le _ _
       _ = ‖z ^ n - 1‖ + ‖z - 1‖ := by rw [norm_mul, hz, one_mul]
-      _ ≤ (n : ℝ) * ‖z - 1‖ + ‖z - 1‖ := add_le_add_right ih _
+      _ ≤ (n : ℝ) * ‖z - 1‖ + ‖z - 1‖ := add_le_add ih le_rfl
       _ = ((n + 1 : ℕ) : ℝ) * ‖z - 1‖ := by
             rw [Nat.cast_succ]
             ring
