@@ -19,7 +19,7 @@ theorem normalized_error (E M c C b : ℝ)
     · nlinarith only [l₁, u₂]
     · nlinarith only [u₁, l₂]
   have heq : C / E - c / M = (C * M - c * E) / (E * M) := by
-    field_simp <;> ring
+    field_simp
   rw [heq, abs_div, abs_of_pos (mul_pos hE hM)]
   apply (div_le_iff₀ (mul_pos hE hM)).2
   calc
