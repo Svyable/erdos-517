@@ -1,0 +1,51 @@
+name: Filtered blank-window repair
+on:
+  pull_request:
+    paths: ['research/filtered-blank-window/**', '.github/workflows/filtered-blank-window.yml', 'lean-toolchain', 'lake-manifest.json']
+  push:
+    branches: [main, research/filtered-blank-window-repair]
+    paths: ['research/filtered-blank-window/**', '.github/workflows/filtered-blank-window.yml', 'lean-toolchain', 'lake-manifest.json']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  finite-majorant:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
+        with:
+          build: false
+      - name: Exact rational regression
+        run: |
+          git rev-parse HEAD
+          python3 research/filtered-blank-window/check.py
+          python3 -O research/filtered-blank-window/check.py
+      - name: Kernel and named axiom audit
+        run: |
+          set -euo pipefail
+          f=research/filtered-blank-window/FiniteMajorant.lean
+          lake exe cache get $(awk '/^public import /{ print $3 }' "$f")
+          lake env lean -DwarningAsError=true "$f" | tee /tmp/filtered-blank-audit.log
+          ! grep -nE '\b(sorry|admit|axiom|native_decide)\b' "$f"
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          log=Path('/tmp/filtered-blank-audit.log').read_text()
+          for short in ('normalized_exp_majorant','geometric_tail','geometric_tail_lt'):
+              name='Erdos517.FilteredBlankWindow.'+short
+              m=re.search(re.escape("'"+name+"'")+r" depends on axioms:\s*\[([^\]]*)\]",log)
+              if m:
+                  axioms={x.strip() for x in m.group(1).split(',') if x.strip()}
+              elif re.search(re.escape("'"+name+"'")+r" does not depend on any axioms",log):
+                  axioms=set()
+              else:
+                  raise SystemExit('missing audit '+name)
+              if not axioms<={'propext','Classical.choice','Quot.sound'}:
+                  raise SystemExit(str((name,axioms)))
+              print(name, sorted(axioms))
+          PY
