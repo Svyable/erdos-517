@@ -5,7 +5,8 @@ namespace OversampledRotation517
 theorem variance_factor (q k s : ℝ) (hs : s ≠ 0) (hq : q - k ≠ 0) :
     1 - q * (s - k) / (s * (q - k)) =
       k * (q - s) / (s * (q - k)) := by
-  field_simp [hs, hq] <;> ring
+  field_simp [hs, hq]
+  ring
 
 theorem residual_charge (s d b a : ℝ) (hs : 0 < s) (hd : 0 < d)
     (ha : 0 ≤ a) (h : d ≤ s * b) :
