@@ -1,6 +1,10 @@
 import Mathlib.Algebra.BigOperators.Ring.Finset
 import Mathlib.Algebra.Ring.Parity
 import Mathlib.Data.Nat.Cast.Basic
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.LinearCombination
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.FieldSimp
 
 /-!
 # Erdős 517: confluent (value + derivative) residue-lane image

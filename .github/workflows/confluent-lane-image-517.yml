@@ -26,5 +26,5 @@ jobs:
           lint: false
       - run: |
           test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
-          lake exe cache get Mathlib.Algebra.BigOperators.Ring.Finset Mathlib.Algebra.Ring.Parity Mathlib.Data.Nat.Cast.Basic
+          lake exe cache get Mathlib.Algebra.BigOperators.Ring.Finset Mathlib.Algebra.Ring.Parity Mathlib.Data.Nat.Cast.Basic Mathlib.Tactic.Ring Mathlib.Tactic.LinearCombination Mathlib.Tactic.NormNum Mathlib.Tactic.FieldSimp
           bash research/confluent-lane-image-517/verify.sh
