@@ -1,0 +1,17 @@
+name: Verify 517 normalized elimination transport
+on:
+  pull_request:
+    paths: ['research/normalized-elimination-transport-517/**', '.github/workflows/normalized-elimination-transport-517.yml']
+  workflow_dispatch:
+permissions: {contents: read}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {persist-credentials: false}
+      - uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
+        with: {build: false}
+      - run: lake exe cache get
+      - run: bash research/normalized-elimination-transport-517/verify.sh
