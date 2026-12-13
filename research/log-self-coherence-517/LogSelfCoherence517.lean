@@ -14,8 +14,7 @@ theorem low_mode_transport (u h : ℕ → ℂ) (N d n : ℕ)
   intro i _
   by_cases hh : n - i < N
   · have hdi : d < i := by omega
-    have hnot : ¬ (N ≤ n - i ∧ n - i ≤ 2 * N) := by omega
-    simp [hnot, hdi, hh]
+    simp [hdi, hh]
   · have hband : N ≤ n - i ∧ n - i ≤ 2 * N := by omega
     simp [hband, hh]
 
