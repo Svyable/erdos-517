@@ -48,10 +48,56 @@ for(let trial=0;trial<500;trial++){
   let bad=0n;for(const ids of lanes.values())if(ids.length>1){assert(ids.length<=C+1,"lane size");for(const i of ids){freq[i]++;bad+=w[i]}}
   sumBad+=bad;moduli++;
   for(const sign of [0,1]){let Q=0n;for(const ids of lanes.values()){let a=ids.reduce((s,i)=>s+coeff[i]*(sign&&J[i]%2?-1n:1n),0n);Q+=a*a}assert(Q-W>=-bad&&Q-W<=BigInt(C)*bad,"energy bound");energyBounds++}
-  assert(lanes.size>=K-freq.filter(()=>false).length-[...lanes.values()].filter(x=>x.length>1).reduce((s,x)=>s+x.length,0),"rank deletion");
+  assert(lanes.size>=K-[...lanes.values()].filter(x=>x.length>1).reduce((s,x)=>s+x.length,0),"rank deletion");
  }
  const cap=C*Math.max(0,K-1);assert(freq.every(x=>x<=cap)&&sumBad<=BigInt(cap)*W,"weighted collision budget");weightedBudgets++;
 }
 return {determinants,confluent,zeroExponent,phaseWalls,fourierRanks,weightedBudgets,moduli,energyBounds}
 }
 console.log(JSON.stringify(replay()));
+
+function perturbationReplay(){
+ const assert=(b,m)=>{if(!b)throw Error(m)};
+ const mul=(a,b)=>[a[0]*b[0]-a[1]*b[1],a[0]*b[1]+a[1]*b[0]];
+ const add=(a,b)=>[a[0]+b[0],a[1]+b[1]];
+ const scale=(a,c)=>[a[0]*c,a[1]*c];
+ const norm2=a=>a[0]*a[0]+a[1]*a[1];
+ const pow=(a,n)=>{let r=[1n,0n];for(let i=0;i<n;i++)r=mul(r,a);return r};
+ let seed=51780;const rand=n=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed%n};
+ let perturbations=0,zeroPerturbations=0,singletonWalls=0,exactPackets=0;
+ for(let trial=0;trial<500;trial++){
+   const q=[1,2,4][rand(3)],d=1+rand(20),D=20n,t=BigInt(rand(8));
+   const zeta=q===1?[1n,0n]:q===2?[-1n,0n]:[0n,1n];
+   const J=[0,...Array.from({length:d},(_,i)=>i+1).filter(()=>rand(3)===0)];
+   const a=J.map(()=>BigInt(1+rand(9))*(rand(2)?1n:-1n));
+   const W=a.reduce((s,c)=>s+c*c,0n),Dd=D**BigInt(d);
+   let diff2=0n,allZero=true;
+   for(let l=0;l<q;l++){
+     const z=pow(zeta,l);
+     const u=BigInt(rand(Number(2n*t+1n)))-t;
+     const v=BigInt(rand(Number(t-(u<0n?-u:u)+1n)))*(rand(2)?1n:-1n);
+     assert(u*u+v*v<=t*t,"perturbation radius");
+     const znew=mul(z,[D+u,v]);
+     let old=[0n,0n],neu=[0n,0n];
+     for(let j=0;j<J.length;j++){
+       const n=J[j];
+       old=add(old,scale(pow(z,n),a[j]*Dd));
+       neu=add(neu,scale(pow(znew,n),a[j]*D**BigInt(d-n)));
+     }
+     diff2+=norm2(add(neu,scale(old,-1n)));
+     if(norm2(old)!==0n)allZero=false;
+   }
+   const B=(D+t)**BigInt(d)-Dd;
+   assert(diff2<=BigInt(q*(Math.floor(d/q)+1))*B*B*W,"discrete perturbation norm bound");
+   perturbations++;if(t===0n)zeroPerturbations++;
+   const lanes=new Map();for(const n of J)lanes.set(n%q,(lanes.get(n%q)||0)+1);
+   if([...lanes.values()].includes(1)){assert(!allZero,"singleton lane cannot vanish on full grid");singletonWalls++}
+ }
+ for(const q of [1,2,4]){
+   const zeta=q===1?[1n,0n]:q===2?[-1n,0n]:[0n,1n];
+   for(let l=0;l<q;l++)assert(norm2(add([1n,0n],scale(pow(pow(zeta,l),q),-1n)))===0n,"binomial full packet");
+   exactPackets++;
+ }
+ return {perturbations,zeroPerturbations,singletonWalls,exactPackets};
+}
+console.log(JSON.stringify(perturbationReplay()));
