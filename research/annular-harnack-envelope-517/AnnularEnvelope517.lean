@@ -6,9 +6,10 @@ namespace AnnularEnvelope517
 theorem width_cancel (a d D v C L : ℝ) (ha : 0 < a)
     (hinner : 0 ≤ v - (d - D) * a) (hmean : v ≤ a * (C * L)) :
     d - D ≤ C * L := by
-  apply (mul_le_mul_right ha).mp
-  have h : (d - D) * a ≤ a * (C * L) := by linarith only [hinner, hmean]
-  simpa only [mul_comm a (C * L)] using h
+  by_contra! h
+  have hpos : 0 < a * (d - D - C * L) :=
+    mul_pos ha (sub_pos.mpr h)
+  nlinarith only [hinner, hmean, hpos]
 
 /-- Extract the necessary envelope movement from an upper bound on log mass. -/
 theorem dispersion_floor (d D C h delta u L : ℝ)
