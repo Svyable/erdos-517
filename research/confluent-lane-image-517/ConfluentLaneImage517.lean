@@ -87,7 +87,10 @@ theorem deriv_equivariant {K : Type*} [CommRing K] {ζ z : K}
       rw [mul_pow, ← mul_assoc, ← pow_succ', rootPower_eq_mod hζ (j + 1),
         hJ (j + 1) hj]
     simp only [Nat.add_sub_cancel]
-    linear_combination (c (j + 1) * (j + 1 : K)) * key
+    calc ζ * (c (j + 1) * ↑(j + 1) * (ζ * z) ^ j)
+        = (c (j + 1) * ↑(j + 1)) * (ζ * (ζ * z) ^ j) := by ac_rfl
+      _ = (c (j + 1) * ↑(j + 1)) * (ζ ^ a * z ^ j) := by rw [key]
+      _ = ζ ^ a * (c (j + 1) * ↑(j + 1) * z ^ j) := by ac_rfl
 
 /-- Euler homogeneity for a singleton: value and derivative responses of
 one monomial are locked by `z · D = n · V`. -/
@@ -129,8 +132,9 @@ theorem two_even_image_exact {K : Type*} [Field K] [CharZero K]
     v' = v ∧ d' = -d := by
   have hne : a ≠ b := ne_of_lt hab
   have hba : ((b : K) - a) ≠ 0 := by
-    have h : (a : K) < b := by exact_mod_cast hab
-    exact sub_ne_zero.mpr (ne_of_gt h)
+    have h : ((b - a : ℕ) : K) ≠ 0 :=
+      Nat.cast_ne_zero.mpr (by omega)
+    rwa [Nat.cast_sub hab.le] at h
   constructor
   · rintro ⟨c, hv, hv', hd, hd'⟩
     have hlane : ∀ j ∈ ({a, b} : Finset ℕ), j % 2 = 0 := by
@@ -146,26 +150,27 @@ theorem two_even_image_exact {K : Type*} [Field K] [CharZero K]
     simp only [neg_mul, one_mul, pow_zero] at hval hder
     rw [hv, hv'] at hval
     rw [hd, hd'] at hder
-    exact ⟨hval.symm, neg_eq_iff_eq_neg.mp hder⟩
-  · rintro ⟨rfl, rfl⟩
+    exact ⟨hval, neg_eq_iff_eq_neg.mp hder⟩
+  · rintro ⟨hv', hd'⟩
+    rw [hv', hd']
     refine ⟨fun j => if j = a then ((b : K) * v - d) / ((b : K) - a)
       else if j = b then (d - a * v) / ((b : K) - a) else 0, ?_, ?_, ?_, ?_⟩
     · simp only [response, Finset.sum_pair hne, one_pow, mul_one]
-      simp [hne, Ne.symm hne]
+      simp [Ne.symm hne]
       field_simp
       ring
     · simp only [response, Finset.sum_pair hne, ha.neg_one_pow,
         hb.neg_one_pow, mul_one]
-      simp [hne, Ne.symm hne]
+      simp [Ne.symm hne]
       field_simp
       ring
     · simp only [derivResponse, Finset.sum_pair hne, one_pow, mul_one]
-      simp [hne, Ne.symm hne]
+      simp [Ne.symm hne]
       field_simp
       ring
     · simp only [derivResponse, Finset.sum_pair hne]
       rw [deriv_term_even_neg ha, deriv_term_even_neg hb]
-      simp [hne, Ne.symm hne]
+      simp [Ne.symm hne]
       field_simp
       ring
 
@@ -203,8 +208,9 @@ theorem one_even_image_exact {K : Type*} [Field K] [CharZero K]
       rw [hv1] at hd1
       rw [← hd1]
       ring
-    exact ⟨hval.symm, neg_eq_iff_eq_neg.mp hder, hlock⟩
-  · rintro ⟨rfl, rfl, rfl⟩
+    exact ⟨hval, neg_eq_iff_eq_neg.mp hder, hlock⟩
+  · rintro ⟨hv', hd', hdd⟩
+    rw [hv', hd', hdd]
     refine ⟨fun j => if j = a then v else 0, ?_, ?_, ?_, ?_⟩
     · simp [response]
     · simp [response, ha.neg_one_pow]
@@ -227,8 +233,9 @@ theorem two_exponent_coefficients_unique {K : Type*} [Field K]
     c b = (d - a * v) / ((b : K) - a) := by
   have hne : a ≠ b := ne_of_lt hab
   have hba : ((b : K) - a) ≠ 0 := by
-    have h : (a : K) < b := by exact_mod_cast hab
-    exact sub_ne_zero.mpr (ne_of_gt h)
+    have h : ((b - a : ℕ) : K) ≠ 0 :=
+      Nat.cast_ne_zero.mpr (by omega)
+    rwa [Nat.cast_sub hab.le] at h
   have h1 : c a + c b = v := by
     simpa [response, Finset.sum_pair hne] using hv
   have h2 : c a * a + c b * b = d := by
@@ -270,12 +277,12 @@ theorem two_slots_confluent_rank_two {K : Type*} [Field K] [CharZero K] :
   · exact (himg 0 0 1 (-1)).mpr ⟨rfl, rfl⟩
   · intro h
     have h' := (himg 0 0 1 1).mp h
-    have h2 : (2 : K) = 0 := by linear_combination -h'.2
-    exact (Nat.cast_ne_zero.mpr (by norm_num : (2 : ℕ) ≠ 0)) (by exact_mod_cast h2)
+    have h2 : (2 : K) = 0 := by linear_combination h'.2
+    exact (Nat.cast_ne_zero.mpr (by norm_num : (2 : ℕ) ≠ 0)) (by simpa using h2)
   · intro h
     have h' := (himg 1 (-1) 0 0).mp h
     have h2 : (2 : K) = 0 := by linear_combination -h'.1
-    exact (Nat.cast_ne_zero.mpr (by norm_num : (2 : ℕ) ≠ 0)) (by exact_mod_cast h2)
+    exact (Nat.cast_ne_zero.mpr (by norm_num : (2 : ℕ) ≠ 0)) (by simpa using h2)
 
 #print axioms deriv_equivariant
 #print axioms euler_singleton
