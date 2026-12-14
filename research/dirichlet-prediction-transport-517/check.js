@@ -27,7 +27,7 @@ function replay(){
  function polynomial(b,reflect=()=>false){let a=[o];for(let i=0;i<b.length;i++)a=conv(a,reflect(i)?[neg(b[i]),o]:[o,neg(b[i])]);return a}
  function logUpper(x,L=12){const y=sub(o,x);let t=y,s=z;for(let k=1;k<=L;k++){s=add(s,div(t,q(k)));t=mul(t,y)}return add(s,div(t,mul(q(L+1),x)))}
  function logLower(x,L=12){const y=sub(o,x);let t=y,s=z;for(let k=1;k<=L;k++){s=add(s,div(t,q(k)));t=mul(t,y)}return s}
- const count={fixtures:0,gramNormalization:0,projectionTrace:0,projectionIdempotence:0,positiveDiagonal:0,momentPrefixBound:0,strongLogLowerCertificate:0,maskCauchy:0,maskDirichletLower:0,determinantMidpoint:0};
+ const count={fixtures:0,gramNormalization:0,projectionTrace:0,projectionIdempotence:0,positiveDiagonal:0,momentPrefixBound:0,strongLogLowerCertificate:0,maskCauchy:0,maskDirichletLower:0,determinantMidpoint:0,inwardEvaluation:0,inwardDerivative:0,inwardEnergy:0};
  for(let seed=0;seed<36;seed++){
    let m=1+seed%4,b=Array.from({length:m},(_,i)=>q((seed%9+i*3)%9-4,7));
    let E=polynomial(b),f=polynomial(b,i=>(i+seed)%2===0);
@@ -50,6 +50,25 @@ function replay(){
        err=add(err,div(sq(sub(c,M)),q(n)));
        assert(le(err,upper),"Dirichlet moment bound");count.momentPrefixBound++;
        if(le(err,lower))count.strongLogLowerCertificate++;
+     }
+     for(let den of [2,3]){
+       const x0=q(1,den),x2=sq(x0),scale0=div(x0,sub(o,x2));
+       for(const w of [x0,neg(x0)]){
+         const DH=neg(sum(b.map(v=>div(mul(v,w),sub(o,mul(v,w))))));
+         let PM=z;
+         for(let n=1;n<N;n++)PM=add(PM,mul(pow(w,n),sum(P.slice(0,N-n).map((row,i)=>row[i+n]))));
+         assert(le(sq(sub(DH,PM)),mul(upper,sq(scale0))),"Dirichlet inward evaluation");count.inwardEvaluation++;
+         const plus=sub(mul(div(sub(o,x0),x0),DH),q(J));
+         const minus=sub(mul(div(add(o,x0),x0),neg(DH)),q(J));
+         if(le(z,plus))assert(le(sq(plus),div(upper,sq(add(o,x0)))),"positive derivative budget");
+         if(le(z,minus))assert(le(sq(minus),div(upper,sq(sub(o,x0)))),"negative derivative budget");
+         count.inwardDerivative+=2;
+       }
+       const en=E.map((v,i)=>mul(sq(v),pow(x2,i)));
+       const mu=div(sum(en.map((v,i)=>mul(v,q(i)))),sum(en));
+       const dmu=sub(mul(div(sub(o,x0),x0),mu),q(J));
+       if(le(z,dmu))assert(le(sq(dmu),div(upper,sq(add(o,x0)))),"inward energy budget");
+       count.inwardEnergy++;
      }
      for(let cutoff=0;cutoff<=N+1;cutoff++){
        const eta=sum(P.map((row,i)=>i>cutoff?row[i]:z));
