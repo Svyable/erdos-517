@@ -17,9 +17,11 @@ theorem far_root (a : ℝ) :
 theorem near_count (y d : ℝ) (hy : 0 < y) (hd : d ^ 2 ≤ y ^ 2) :
     1 ≤ y * (2 * y / (y ^ 2 + d ^ 2)) := by
   have hpos : 0 < y ^ 2 + d ^ 2 := by positivity
-  rw [mul_div_assoc]
-  apply (le_div_iff₀ hpos).2
-  nlinarith only [hd]
+  calc
+    1 ≤ (y * (2 * y)) / (y ^ 2 + d ^ 2) := by
+      apply (le_div_iff₀ hpos).2
+      nlinarith only [hd]
+    _ = y * (2 * y / (y ^ 2 + d ^ 2)) := by rw [mul_div_assoc]
 
 /-- The far squared-step cost is bounded by the Lorentzian slope. -/
 theorem far_variance (y d : ℝ) (hy : 0 < y) (hd : y ^ 2 < d ^ 2) :
@@ -35,7 +37,7 @@ theorem tilt_exponent (y V delta : ℝ) (hV : V ≠ 0) :
     (delta / V)^2 * V / 2 - (delta / V - y) * delta =
       y * delta - delta^2 / (2 * V) := by
   field_simp
-  <;> ring
+  ring
 
 end PositiveShiftPhase517
 
