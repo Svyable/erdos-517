@@ -79,6 +79,19 @@ Use t=log r, mu=sum n p_n. Entire convergence at larger radii justifies termwise
 
 for mu(T)>0. For mu>=4, d=ceil(mu), [d/2,2d] contains [3mu/4,5mu/4]; Chebyshev bounds eps<=16 Var(n)/mu^2. Remove the set where Var(n)/mu^2>1/1024. Its total measure on [T,infty) is at most 512/mu(T). Then eps<=1/64 and (8) applies on all remaining sufficiently late radii. In particular a globally Fabry-sparse finite-fiber candidate has divergent C_q uniformly over q in [8d,16d] on the complement of a finite-log-radius-measure set. This directly survives the near-monomial energy concentration obstruction in #99, but does not establish divergence of C_q/q. The full unweighted half-derivative cost is already controlled from below at every exterior radius by (5).
 
+### 4a. Sharper actual band count and a universal baseline obstruction
+
+For any nonempty I contained in [d/2,2d], put k=|I|. Its ordered-pair count is at most k, while all its pair sums are at least d. The first line of (7) consequently gives
+
+    C_q >= 9d/(32k)    (eps<=1/64, q>=8d).                    (8a)
+
+This sharpens the envelope bound when the actual energetic band is thin. But divergence of the unnormalized C_q off a finite-measure radius set is NOT exclusive to sparse support. Fix 0<alpha<1/2, and use the smaller band I=S intersect [mu-w,mu+w], w=mu^(1-alpha). For late enough t, w<=mu/4, hence I is inside [d/2,2d]. Integrate the exact identity mu'=2 Var:
+
+    integral_T^infty Var_t(n)/mu^(2-2alpha) dt
+       = mu(T)^(-(1-2alpha))/(2(1-2alpha)).
+
+Outside a removed set of measure at most 32 mu(T)^(-(1-2alpha))/(1-2alpha), Chebyshev gives eps<=1/64. Even without sparsity, k<=2w+1<=3w, and (8a) yields C_q>=3 mu^alpha/32 uniformly in q>=8d. Thus near-monomial energy itself produces a growing baseline for singular phase pressure, for any nonpolynomial entire function on circles where U is defined (including all finite-fiber candidates). The actual support count or excess over this universal baseline must be used in a future contradiction; divergence alone cannot distinguish Fabry sparsity on this good set. This is a limitation of the new statistic, not a refutation of (5), (8), or (9).
+
 ## 5. Explicit stabilized logarithmic-power-sum consequence
 
 The continuous angular chord identity, proved by integrating the same finite geometric sum over the whole angular circle and then summing nonnegative terms, is
