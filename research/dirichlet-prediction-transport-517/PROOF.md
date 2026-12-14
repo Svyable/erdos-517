@@ -84,6 +84,20 @@ For a two-frequency witness T=1+Re(e^(i phi) z^p) (choose phase opposite to conj
 
 Compared with #110's cubic estimate max(4 epsilon,(256 p² epsilon)^(1/3)) at fixed bounded deficit epsilon, this error is O(sqrt(p)) rather than O(p^(2/3)). No claim of a uniform numerical improvement over every witness and all epsilon is made. The exact moment measure also supports multiple-frequency tests, with a quadratic instead of absolute-sum witness norm.
 
+### Sharper inward energy and negative-derivative constraints
+
+Equation (3) also improves the inward point witnesses of #110. At |w|=x<1, write DH(w)=sum n h_n w^n. Replace n h_n by conj(M_n), using (3) and Cauchy-Schwarz. The error is bounded by sqrt(A_J) sqrt(sum n x^(2n))=sqrt(A_J) x/(1-x²). The replacement is the integral of w conj(z)/(1-w conj(z)) against the nonnegative measure R(theta)dtheta/(2 pi) of mass J. Its real part lies between -J x/(1+x) and J x/(1-x): the real part of u/(1-u) on |u|=x is increasing in Re u, with these two scalar extrema. Thus
+
+    (1-x)/x max_(|w|=x) Re DH(w) <= J+sqrt(A_J)/(1+x),
+    (1+x)/x max_(|w|=x) (-Re DH(w)) <= J+sqrt(A_J)/(1-x).     (6a)
+
+In particular for the actual zero-free F, Parseval gives mu_F(xr), its Taylor energy mean, as the |F|²-weighted mean of Re(zF'/F) on |z|=xr, hence
+
+    (1-x)/x mu_F(xr) <= J+sqrt(A_J(H_r))/(1+x).
+    mu_F(r/2) <= J+(2/3) sqrt(A_J(H_r)).                    (6b)
+
+This strengthens #110's fixed-tolerance inward energy budget without its cubic correction. For finite nonempty P and R=xr>rho, replace mu_F(R) by mu_F(R)-m-m rho/(R-rho)-m rho R/(r²-rho R) on the left: zP'/P=m+sum alpha_i/(z-alpha_i), and the reflected outer log derivative has correction bounded by m rho R/(r²-rho R) by its geometric series. This accounts for all finite roots, including zero, exactly as in #110. No claim that cofinal sparse-gap radii automatically satisfy the resulting necessary cutoff.
+
 ## 4. Finite-root transport and frequency-selective sufficient recovery
 
 For F=P exp G at r>rho=max modulus of its roots, with m=deg P, s_n=sum alpha_i^n, define the exterior logarithm H_r as before:
