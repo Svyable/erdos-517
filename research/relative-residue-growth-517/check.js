@@ -4,7 +4,7 @@ function replay(){
   const binom=(n,k)=>{if(k<0||k>n)return 0n;k=Math.min(k,n-k);let b=1n;for(let i=1;i<=k;i++)b=b*BigInt(n-i+1)/BigInt(i);return b};
   const Z=[0n,0n],O=[1n,0n],units=[O,[0n,1n],[-1n,0n],[0n,-1n]];
   const add=(a,b)=>[a[0]+b[0],a[1]+b[1]],neg=a=>[-a[0],-a[1]],mul=(a,b)=>[a[0]*b[0]-a[1]*b[1],a[0]*b[1]+a[1]*b[0]],eq=(a,b)=>a[0]===b[0]&&a[1]===b[1],abs=x=>x<0n?-x:x,norm=a=>abs(a[0])+abs(a[1]);
-  let recurrence=0,envelope=0,aliases=0,radix=0,jet=0,order=0,lock=0,marginal=0;
+  let recurrence=0,envelope=0,aliases=0,radix=0,jet=0,order=0,late=0,lock=0,marginal=0;
   for(let seed=0;seed<160;seed++){
     const k=1+seed%10,L=16*k;
     const roots=Array.from({length:k},(_,i)=>units[(seed+i*(1+seed%4)+i*i)%4]);
@@ -49,7 +49,7 @@ function replay(){
     let v=0n;for(let j=0;j<=n;j++)v+=binom(n,j)*(f[j]??0n)*(h[n-j]??0n);return v;
   });
   const gcd=(a,b)=>b?gcd(b,a%b):a;
-  for(let p=2;p<=10;p++)for(const q of [p+1,p+2,4*p+1,12*p+1]){
+  for(let p=2;p<=10;p++)for(const q of [p+1,p+2,4*p+1,14*p+1]){
     if(gcd(p,q)!==1)continue;
     const N=p*(12+1)-1,extent=Math.max(N,(p-1)*q);
     const g=Array(extent+1).fill(0n);g[q]=1n;const b=expjet(g,extent);
@@ -69,7 +69,7 @@ function replay(){
     for(let a=0;a<p;a++){
       const j=Array.from({length:p},(_,i)=>i).find(i=>(i*q)%p===a);
       assert(firstB[a]===firstF[a]&&firstB[a]===(j*q-a)/p,"first lane order");order++;
-      if(q>N&&a!==0){assert(lane[a]===0&&firstB[a]>12,"late return");order++}
+      if(q>N&&a!==0){assert(lane[a]===0&&firstB[a]>12,"late return");late++;order++}
     }
     assert(count===lane.reduce((x,y)=>x+y,0),"lane partition");radix++;
     if(q>N){assert(count===13,"pure lane at cutoff");radix++}
@@ -93,6 +93,6 @@ function replay(){
     assert(N+1<=7*p*A,"common cutoff");marginal++;
     for(const d of Ds)if(d<=A){assert(40*(scale*A-9*d-C)>=9*scale*A,"slow lane scalar");marginal++}
   }
-  return {recurrence,envelope,aliases,radix,jet,order,lock,marginal};
+  assert(late>0,"late-return controls executed");return {recurrence,envelope,aliases,radix,jet,order,late,lock,marginal};
 }
 console.log(JSON.stringify(replay()));
