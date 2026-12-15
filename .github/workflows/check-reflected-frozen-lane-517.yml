@@ -1,0 +1,17 @@
+name: Check 517 reflected frozen lane
+on:
+  pull_request:
+    paths:
+      - 'research/reflected-frozen-lane-517/**'
+      - '.github/workflows/check-reflected-frozen-lane-517.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  exact-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - run: node research/reflected-frozen-lane-517/check.js
