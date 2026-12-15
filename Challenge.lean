@@ -26,6 +26,11 @@ open Set Filter Topology
 This is the terminology adopted in [Wa01] and some other sources. -/
 def HasFabryGaps (n : ℕ → ℕ) : Prop := StrictMono n ∧ Tendsto (fun k => n k / (k : ℝ)) atTop atTop
 
+/-- A sequence of natural numbers `n₀ < n₁ < ...` is said to have Fejér gaps if `∑ 1 / nₖ < ∞`.
+Copied verbatim from Formal Conjectures (`FormalConjecturesForMathlib/Analysis/HasGaps.lean`,
+Apache-2.0, The Formal Conjectures Authors). -/
+def HasFejerGaps (n : ℕ → ℕ) : Prop := StrictMono n ∧ Summable (fun k => (n k : ℝ)⁻¹)
+
 namespace Erdos517
 
 /-- **Erdős 517, finite-order case (Pólya 1929).** -/
@@ -41,6 +46,14 @@ theorem erdos_517.variants.finite_lower_order {f : ℂ → ℂ} {n : ℕ → ℕ
     {a : ℕ → ℂ} (ha : ∀ k, a k ≠ 0) (hf : ∀ z, HasSum (fun k => a k * z ^ n k) (f z))
     (hlower : ∃ ρ : ℝ, 0 < ρ ∧ ∀ R : ℝ, ∃ r : ℝ,
       1 ≤ r ∧ R ≤ r ∧ ∀ w : ℂ, ‖w‖ = r → ‖f w‖ ≤ Real.exp (r ^ ρ)) (z : ℂ) :
+    {x : ℂ | f x = z}.Infinite := by
+  sorry
+
+/-- **Fejér gaps with finite order.** This is a corollary of the finite-order result,
+not the unrestricted Fejér-gap theorem. -/
+theorem erdos_517.variants.fejer_of_finite_order {f : ℂ → ℂ} {n : ℕ → ℕ} (hn : HasFejerGaps n)
+    {a : ℕ → ℂ} (ha : ∀ k, a k ≠ 0) (hf : ∀ z, HasSum (fun k => a k * z ^ n k) (f z))
+    (hord : ∃ (ρ : ℕ) (C : ℝ), ∀ z, ‖f z‖ ≤ C * Real.exp (‖z‖ ^ ρ)) (z : ℂ) :
     {x : ℂ | f x = z}.Infinite := by
   sorry
 

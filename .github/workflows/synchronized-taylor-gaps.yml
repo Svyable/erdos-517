@@ -1,0 +1,31 @@
+name: Synchronized Taylor gaps
+on:
+  push:
+    branches: [research/synchronized-taylor-gaps]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  jet-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
+        with:
+          build: false
+      - name: Replay Taylor jet lemmas and audit axioms
+        run: |
+          set -euo pipefail
+          lake exe cache get $(awk '/^public import / {print $3}' Erdos517/SynchronizedGaps.lean)
+          lake env lean -DwarningAsError=true Erdos517/SynchronizedGaps.lean | tee /tmp/jet-audit.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          audits = re.findall(r"depends on axioms: \[([^]]*)\]", Path("/tmp/jet-audit.txt").read_text())
+          assert len(audits) == 3, audits
+          for audit in audits:
+              assert set(audit.split(", ")) <= {"propext", "Classical.choice", "Quot.sound"}, audit
+          PY

@@ -1,0 +1,30 @@
+name: 517 confluent lane image
+on:
+  pull_request:
+    paths:
+      - 'research/confluent-lane-image-517/**'
+      - '.github/workflows/confluent-lane-image-517.yml'
+  push:
+    paths:
+      - 'research/confluent-lane-image-517/**'
+      - '.github/workflows/confluent-lane-image-517.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+      - run: |
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+          lake exe cache get Mathlib.Algebra.BigOperators.Ring.Finset Mathlib.Algebra.Ring.Parity Mathlib.Data.Nat.Cast.Basic Mathlib.Tactic.Ring Mathlib.Tactic.LinearCombination Mathlib.Tactic.NormNum Mathlib.Tactic.FieldSimp
+          bash research/confluent-lane-image-517/verify.sh

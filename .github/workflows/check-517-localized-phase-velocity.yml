@@ -1,0 +1,24 @@
+name: Check 517 localized phase velocity
+on:
+  pull_request:
+    paths:
+      - 'research/localized-phase-velocity-517/**'
+      - '.github/workflows/check-517-localized-phase-velocity.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  exact:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Replay exact finite algebra
+        run: |
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+          node research/localized-phase-velocity-517/check.js

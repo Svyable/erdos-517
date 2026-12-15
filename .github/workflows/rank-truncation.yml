@@ -1,0 +1,31 @@
+name: Ranked Taylor truncation reduction
+on:
+  push:
+    branches:
+      - research/rank-truncation
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rank-truncation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
+        with:
+          build: false
+      - name: Check ranked coefficient reduction and axioms
+        run: |
+          set -euo pipefail
+          lake exe cache get $(awk '/^public import /{ print $3 }' Erdos517/SparseTruncation.lean)
+          lake env lean -DwarningAsError=true Erdos517/SparseTruncation.lean | tee /tmp/rank-audit.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          reports = re.findall(r"depends on axioms: \[([^]]*)\]", Path("/tmp/rank-audit.txt").read_text())
+          assert len(reports) == 5, reports
+          assert all(set(a.split(", ")) <= {"propext", "Classical.choice", "Quot.sound"} for a in reports), reports
+          PY

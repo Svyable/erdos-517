@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -euo pipefail
+dir=research/log-self-coherence-517
+git rev-parse HEAD
+node "$dir/check.js"
+if grep -En '\b(sorry|admit|native_decide)\b|^[[:space:]]*(axiom|constant)[[:space:]]' "$dir/LogSelfCoherence517.lean"; then exit 1; fi
+lake env lean -DwarningAsError=true "$dir/LogSelfCoherence517.lean" | tee /tmp/log-self-coherence-audit.txt
+python3 - <<'PY'
+import re
+s=open('/tmp/log-self-coherence-audit.txt').read()
+expected={'LogSelfCoherence517.low_mode_transport','LogSelfCoherence517.disjoint_square_budget'}
+allowed={'propext','Classical.choice','Quot.sound'}
+rows=re.findall(r"'([^']+)' depends on axioms: \[([^\]]*)\]",s)
+none=re.findall(r"'([^']+)' does not depend on any axioms",s)
+assert {n for n,_ in rows}|set(none)==expected,s
+assert len(rows)+len(none)==len(expected),s
+for n,a in rows:
+    assert not ({x.strip() for x in a.split(',') if x.strip()}-allowed),(n,a)
+print('PASS named transitive axiom audit')
+PY
