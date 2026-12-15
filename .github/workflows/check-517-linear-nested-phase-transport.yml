@@ -1,0 +1,18 @@
+name: Check 517 linear nested phase transport
+on:
+  pull_request:
+    paths:
+      - 'research/linear-nested-phase-transport-517/**'
+      - '.github/workflows/check-517-linear-nested-phase-transport.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  exact:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node research/linear-nested-phase-transport-517/check.js
