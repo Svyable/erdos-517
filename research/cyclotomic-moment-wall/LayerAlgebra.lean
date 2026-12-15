@@ -9,7 +9,7 @@ theorem solve_pair (a b u v : ℝ) (h : b - a ≠ 0) :
   let y := (v - u) / (b - a)
   have hy : (b - a) * y = v - u := by
     dsimp [y]
-    field_simp [h] <;> ring
+    field_simp [h]
   refine ⟨u - a * y, y, ?_, ?_⟩
   · ring
   · calc
@@ -27,7 +27,8 @@ theorem two_unit_vectors (x y : ℝ) (hp : 0 < x ^ 2 + y ^ 2)
     Real.sq_sqrt (div_nonneg (sub_nonneg.mpr h) hp.le)
   have hunit : (1 + t ^ 2) * (x ^ 2 + y ^ 2) = 1 := by
     rw [ht]
-    field_simp [ne_of_gt hp] <;> ring
+    field_simp [ne_of_gt hp]
+    ring
   refine ⟨x - t * y, y + t * x, x + t * y, y - t * x, ?_, ?_, ?_, ?_⟩
   · ring
   · ring
