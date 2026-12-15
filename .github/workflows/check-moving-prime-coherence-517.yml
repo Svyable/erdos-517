@@ -1,0 +1,17 @@
+name: Check 517 moving-prime coherence
+on:
+  pull_request:
+    paths:
+      - 'research/moving-prime-coherence-locked-jets-517/**'
+      - '.github/workflows/check-moving-prime-coherence-517.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  exact-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - run: node research/moving-prime-coherence-locked-jets-517/check.js
