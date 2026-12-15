@@ -1,0 +1,51 @@
+name: Geometric repair blocks
+on:
+  pull_request:
+    paths: ['research/geometric-repair-blocks/**', '.github/workflows/geometric-repair-blocks.yml', 'lean-toolchain']
+  push:
+    branches: [main, research/geometric-repair-blocks]
+    paths: ['research/geometric-repair-blocks/**', '.github/workflows/geometric-repair-blocks.yml', 'lean-toolchain']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  exact-replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Reproduce exact rational certificates
+        run: |
+          git rev-parse HEAD
+          python3 research/geometric-repair-blocks/check.py
+          python3 -O research/geometric-repair-blocks/check.py
+      - uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
+        with:
+          build: false
+      - name: Kernel and transitive axiom gate
+        run: |
+          set -euo pipefail
+          f=research/geometric-repair-blocks/GeometricRepair.lean
+          lean --version
+          lean -DwarningAsError=true "$f" | tee /tmp/geometric-repair-audit.log
+          ! grep -nE '\b(sorry|admit|axiom|native_decide)\b' "$f"
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          log=Path('/tmp/geometric-repair-audit.log').read_text()
+          for short in ('geometric_floor','boundary','sharp','displaced'):
+              name='Erdos517.GeometricRepair.'+short
+              m=re.search(re.escape("'"+name+"'")+r" depends on axioms:\s*\[([^\]]*)\]",log)
+              if m:
+                  axioms={x.strip() for x in m.group(1).split(',') if x.strip()}
+              elif re.search(re.escape("'"+name+"'")+r" does not depend on any axioms",log):
+                  axioms=set()
+              else:
+                  raise SystemExit('missing audit '+name)
+              if not axioms<={'propext','Classical.choice','Quot.sound'}:
+                  raise SystemExit(str((name,axioms)))
+              print(name,sorted(axioms))
+          PY
