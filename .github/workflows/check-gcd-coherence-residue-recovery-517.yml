@@ -1,0 +1,19 @@
+name: Check 517 shared-divisor coherence
+on:
+  pull_request:
+    paths:
+      - 'research/gcd-coherence-residue-recovery-517/**'
+      - '.github/workflows/check-gcd-coherence-residue-recovery-517.yml'
+  push:
+    branches:
+      - research/gcd-coherence-residue-recovery-517
+permissions:
+  contents: read
+jobs:
+  exact-arithmetic:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - run: node research/gcd-coherence-residue-recovery-517/check.js
