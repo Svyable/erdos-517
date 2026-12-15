@@ -1,0 +1,21 @@
+name: Check 517 signed Fourier transport
+on:
+  pull_request:
+    paths:
+      - 'research/full-log-signed-fourier-517/**'
+      - '.github/workflows/full-log-signed-fourier-517.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  exact-arithmetic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+      - run: node research/full-log-signed-fourier-517/check.js
+      - run: node research/full-log-signed-fourier-517/weighted-check.js
