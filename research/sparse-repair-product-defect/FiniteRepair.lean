@@ -34,12 +34,14 @@ theorem root_defect (w p : ℂ) (h : ‖w-p‖ < ‖p‖/2) :
 under the single repair of size 1/q. -/
 theorem single_repair_cancel (n q : ℚ) (hq : q ≠ 0) :
     -n+(q*n)*(1/q)=0 := by
-  field_simp [hq] <;> ring
+  field_simp [hq]
+  ring
 
 /-- A half-size perturbation of the repair gives the exact residual. -/
 theorem single_repair_perturb (n q : ℚ) (hq : q ≠ 0) :
     -n+(q*n)*(3/(2*q))=n/2 := by
-  field_simp [hq] <;> ring
+  field_simp [hq]
+  ring
 
 #print axioms pair_product
 #print axioms pair_smoothing
