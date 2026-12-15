@@ -1,0 +1,14 @@
+name: Check 517 centered residue curvature
+on:
+  pull_request:
+    paths:
+      - 'research/centered-residue-curvature-517/**'
+      - '.github/workflows/check-centered-residue-curvature-517.yml'
+permissions:
+  contents: read
+jobs:
+  arithmetic:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node research/centered-residue-curvature-517/check.js
