@@ -1,0 +1,20 @@
+name: Check 517 radial cross-cut alias
+on:
+  pull_request:
+    paths:
+      - 'research/radial-crosscut-alias-517/**'
+      - '.github/workflows/radial-crosscut-alias-517.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  exact-arithmetic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+      - run: node research/radial-crosscut-alias-517/check.js
