@@ -193,7 +193,7 @@ variable {E : ℕ → Prop}
 
 def Tag.upper (t : Tag E) := t.S.filter (t.m < ·)
 def Tag.gain (t : Tag E) := (log ‖t.a t.m‖ - (t.B + (t.g 0).re)) / t.m
-def weight (j : ℕ) : ℝ := max 1 (log (log j))
+@[expose] def weight (j : ℕ) : ℝ := max 1 (log (log j))
 
 lemma Tag.gain_le (t : Tag E) :
     t.gain ≤ ∑ j ∈ t.upper, cost t.m j / t.m := by
@@ -303,7 +303,7 @@ lemma spread (s : Finset ℕ) {b : ℝ} (hb : 1 ≤ b)
 theorem divergent_of_spaced [DecidablePred E] (T : ℕ → Tag E)
     (many : ∀ C : ℝ, ∃ I : Finset ℕ, C < ∑ i ∈ I, ((T i).gain - (T i).loss))
     (space : ∀ i k : ℕ, i ≤ k →
-      (k:ℝ)-i ≤ 2*(log (T k).m - log (T i).m))
+      (k:ℝ)-i < log (T k).m - log (T i).m + 1)
     (window : ∀ i (j : ℕ), j ∈ (T i).upper → log j ≤ log (T i).m + 40 * weight j) :
     ¬ Summable (fun j => if E j then weight j / (j:ℝ) else 0) := by
   apply weighted_divergence T many
@@ -414,7 +414,7 @@ lemma loss_bound (t : Tag E) (large : 1 ≤ log t.m) :
 open Filter
 
 /-- Threshold on the actual, undilated coefficients. -/
-def Large (a : ℕ → ℂ) (ε : ℝ) (j : ℕ) : Prop :=
+@[expose] def Large (a : ℕ → ℂ) (ε : ℝ) (j : ℕ) : Prop :=
   3 ≤ j ∧ exp (-ε * j * log j) ≤ ‖a j‖
 
 /-- Consequence of the geometric selection of admissible circles. This
@@ -425,7 +425,7 @@ theorem large_coefficient_obstruction (a : ℕ → ℂ) (ε : ℝ)
     (big : ∀ i, 1 ≤ log (T i).m)
     (many : ∀ C : ℝ, ∃ I : Finset ℕ, C < ∑ i ∈ I, ((T i).gain - 2 / log (T i).m ^ 3))
     (space : ∀ i k : ℕ, i ≤ k →
-      (k:ℝ)-i ≤ 2*(log (T k).m - log (T i).m))
+      (k:ℝ)-i < log (T k).m - log (T i).m + 1)
     (window : ∀ i (j : ℕ), j ∈ (T i).upper → log j ≤ log (T i).m + 40 * weight j) :
     ¬ Summable (fun j => if Large a ε j then log (log j) / (j:ℝ) else 0) := by
   intro h
@@ -544,7 +544,7 @@ theorem significant_of_circles {a : ℕ → ℂ} {P g : ℂ → ℂ} {ε : ℝ}
     (many : ∀ C : ℝ, ∃ I : Finset ℕ, C < ∑ i ∈ I,
       ((log ‖a (c i).m‖ + (c i).m * (c i).t - ((c i).B + (g 0).re)) / (c i).m -
         2 / log (c i).m ^ 3))
-    (space : ∀ i k : ℕ, i ≤ k → (k:ℝ)-i ≤ 2*(log (c k).m - log (c i).m))
+    (space : ∀ i k : ℕ, i ≤ k → (k:ℝ)-i < log (c k).m - log (c i).m + 1)
     (window : ∀ i, log (c i).N ≤ log (c i).m + 40 * weight (c i).m) :
     ¬ Summable (fun j => if Large a ε j then log (log j) / (j:ℝ) else 0) := by
   refine large_coefficient_obstruction a ε (fun i => (c i).tag ep hf hg) big ?_ space ?_

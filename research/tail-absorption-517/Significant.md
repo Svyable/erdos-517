@@ -1,6 +1,6 @@
 # Rectangles among large coefficients of a hypothetical finite fiber
 
-**Written argument, separate from the Lean declarations.** This strengthens the location of the rectangle obstruction. It leaves the unrestricted conjecture open. No priority claim.
+**Equation (1) is formalized as Erdos517.Significant.finite_forces_large in Erdos517/LargeCoefficients.lean.** The Lean proof uses a direct harmonic mean bound for the pruned polynomial in place of the zero-count argument below. It uses levels C·2^l, h = min(1,δ/2), and unit bins of log m. The dyadic refinement below is a written argument. This strengthens the location of the rectangle obstruction. It leaves the unrestricted conjecture open. No priority claim.
 
 Write f−w = F = Σ a_j z^j, with coefficients indexed by degree, using zero at missing degrees. Suppose f is an entire Fabry series with infinitely many nonzero coefficients and w has finitely many preimages. For every fixed ε>0, put
 
