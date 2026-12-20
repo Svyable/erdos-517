@@ -22,3 +22,15 @@ Controls: a monomial shift with no misses gives Z=0; the bound is vacuous and mu
 
 ## Verification and remaining target
 Candidate declarations: good_level_budget, good_level_nonsummable, charge_transport, hit_miss_pressure, common_shift_pressure. Reproduce: lake env lean -DwarningAsError=true Erdos517/SignificantShift.lean; inspect the five transitive axiom lists. Exact-head workflow checks immutable checkout and allowed axioms. Until CI completes, mark the Lean file candidate. The stronger analytic theorem in Significant.md remains written, not certified. The decisive mathematical gap is to control the total remaining-row energy on enough actual significant rectangles and missing translates simultaneously for the same entire symbol. No claimed resolution, no external submission.
+
+## Two-shift rectangle commutator (next spec revision)
+Take s,u,v natural, u,v positive and unequal. Let a,b,c,d be coefficients at s,s+u,s+v,s+u+v, respectively, and p=s+u, q=s+v, r=s+u+v. Define the four remaining-row residuals R_u=p b-h_u a, R_v=q c-h_v a, T_v=r d-h_v b, T_u=r d-h_u c. The exact identity is
+
+    (p-q) b c = a(T_v-T_u) + c R_u - b R_v.
+
+It is obtained by expanding and canceling both occurrences of r d and both products of the shared symbols with coefficients. In particular, d may be zero. If b,c are nonzero, p!=q, the four residuals cannot all vanish. Taking absolute values and applying the four-term Cauchy inequality gives
+
+    |u-v|² |b c|² <= (2|a|²+|b|²+|c|²)
+                           (|T_v|²+|T_u|²+|R_u|²+|R_v|²).
+
+The Cauchy inequality is the sum of the six squared pair minors of (|a|,|a|,|c|,|b|) and the four residual magnitudes. The same common coefficient h_u or h_v must be used in both corresponding rows; choosing an independent symbol per row destroys the obstruction. The formal common_rectangle_energy specializes the algebra to the full signed one-sided convolution; arbitrary two-sided rows work via the abstract identity with the actual residuals. For d=0 the top missing row still contributes, not a fictitious coefficient. Scaling a_j by rho^j and h_j by rho^j preserves the recurrence, so it holds on every positive radius independently. A positive control is p=q (no defect), a negative control is exp(z), for which the other shift contributions necessarily pay the defect for unequal shifts, and no sparsity conclusion follows merely from the inequality. This does not bound the summed residual energy over actual rectangles: to reach #517, choose rectangles from significant coefficient blocks with weighted incidence and prove the competing upper bound from the same entire logarithmic derivative. The exact row theorem and all its assumptions are retained; no assumption of independent errors.

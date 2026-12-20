@@ -150,6 +150,65 @@ theorem common_shift_pressure (a h : ℕ → ℂ) (d : ℕ) (A B : Finset ℕ)
   exact hit_miss_pressure A B a (fun i => ((i+d : ℕ) : ℂ)*a (i+d)) (h d) hit
     (fun i hi => by rw [miss i hi, mul_zero])
 
+/-- Two paths around a rectangle use the same two symbol coefficients.
+Eliminating these coefficients yields a defect independent of the top entry. -/
+theorem rectangle_commutator (a b c d h k p q r : ℂ) :
+    (p-q)*b*c =
+      a*((r*d-k*b)-(r*d-h*c)) + c*(p*b-h*a) - b*(q*c-k*a) := by
+  ring
+
+theorem rectangle_residual_bound (a b c d h k p q r : ℂ) :
+    ‖(p-q)*b*c‖ ≤
+      ‖a‖*(‖r*d-k*b‖+‖r*d-h*c‖) + ‖c‖*‖p*b-h*a‖ + ‖b‖*‖q*c-k*a‖ := by
+  rw [rectangle_commutator a b c d h k p q r]
+  calc
+    _ ≤ ‖a*((r*d-k*b)-(r*d-h*c)) + c*(p*b-h*a)‖ + ‖b*(q*c-k*a)‖ :=
+      norm_sub_le _ _
+    _ ≤ (‖a*((r*d-k*b)-(r*d-h*c))‖ + ‖c*(p*b-h*a)‖) + ‖b*(q*c-k*a)‖ :=
+      add_le_add_right (norm_add_le _ _) _
+    _ = (‖a‖*‖(r*d-k*b)-(r*d-h*c)‖ + ‖c‖*‖p*b-h*a‖) + ‖b‖*‖q*c-k*a‖ := by
+      simp only [norm_mul]
+    _ ≤ _ := add_le_add_right (add_le_add_right
+      (mul_le_mul_of_nonneg_left (norm_sub_le _ _) (norm_nonneg _)) _) _
+
+lemma four_square (a b c d e f g : ℝ) :
+    (a*(b+c)+d*e+f*g)^2 ≤ (2*a^2+d^2+f^2)*(b^2+c^2+e^2+g^2) := by
+  nlinarith [sq_nonneg (a*c-a*b), sq_nonneg (a*e-d*b), sq_nonneg (a*g-f*b),
+    sq_nonneg (a*e-d*c), sq_nonneg (a*g-f*c), sq_nonneg (d*g-f*e)]
+
+/-- The two common shifts must jointly spend residual energy on an actual
+coefficient rectangle. The upper corner need not be nonzero. -/
+theorem common_rectangle_energy (a h : ℕ → ℂ) (s u v : ℕ)
+    (row : ∀ n, (n : ℂ)*a n = ∑ j ∈ range n, h (n-j)*a j) :
+    ‖(((s+u : ℕ) : ℂ)-((s+v : ℕ) : ℂ))*a (s+u)*a (s+v)‖^2 ≤
+      (2*‖a s‖^2+‖a (s+v)‖^2+‖a (s+u)‖^2) *
+      (‖remainingRow a h v (s+u)‖^2+‖remainingRow a h u (s+v)‖^2+
+       ‖remainingRow a h u s‖^2+‖remainingRow a h v s‖^2) := by
+  have eq (d i : ℕ) :
+      remainingRow a h d i = ((i+d : ℕ) : ℂ)*a (i+d)-h d*a i := by
+    unfold remainingRow
+    rw [← row]
+  simp only [eq, show s+v+u = s+u+v by omega]
+  have b := rectangle_residual_bound (a s) (a (s+u)) (a (s+v)) (a (s+u+v))
+    (h u) (h v) ((s+u : ℕ) : ℂ) ((s+v : ℕ) : ℂ) ((s+u+v : ℕ) : ℂ)
+  refine ((sq_le_sq₀ (norm_nonneg _) (by positivity)).mpr b).trans ?_
+  exact four_square _ _ _ _ _ _ _
+
+/-- In particular two unequal shifts cannot both fit all four actual rows. -/
+theorem rectangle_not_exact_fit (a b c d h k p q r : ℂ)
+    (pq : p ≠ q) (hb : b ≠ 0) (hc : c ≠ 0)
+    (ru : p*b-h*a = 0) (rv : q*c-k*a = 0)
+    (topv : r*d-k*b = 0) (topu : r*d-h*c = 0) : False := by
+  have e := rectangle_commutator a b c d h k p q r
+  have z : (p-q)*b*c = 0 := by
+    simpa only [ru, rv, topv, topu, sub_zero, mul_zero, add_zero] using e
+  exact mul_ne_zero (mul_ne_zero (sub_ne_zero.mpr pq) hb) hc z
+
+#print axioms rectangle_commutator
+#print axioms rectangle_residual_bound
+#print axioms common_rectangle_energy
+#print axioms rectangle_not_exact_fit
+
 #print axioms good_level_budget
 #print axioms good_level_nonsummable
 #print axioms charge_transport

@@ -29,9 +29,9 @@ jobs:
           python3 - <<'PY'
           import re
           s=open('/tmp/shift-audit').read()
-          for decl in ['good_level_budget','good_level_nonsummable','charge_transport','hit_miss_pressure','common_shift_pressure']:
+          for decl in ['good_level_budget','good_level_nonsummable','charge_transport','hit_miss_pressure','common_shift_pressure','rectangle_commutator','rectangle_residual_bound','common_rectangle_energy','rectangle_not_exact_fit']:
               m=re.search(r"'Erdos517.Significant."+decl+r"' depends on axioms: \[([^\]]*)\]",s)
               assert m, decl
-              assert set(m.group(1).split(', ')) <= {'propext','Classical.choice','Quot.sound'}, m.group(0)
+              assert set(filter(None,m.group(1).split(', '))) <= {'propext','Classical.choice','Quot.sound'}, m.group(0)
           PY
           ! grep -Ew 'sorry|admit|axiom|sorryAx' Erdos517/SignificantShift.lean /tmp/shift-audit || exit 1
