@@ -1,0 +1,22 @@
+name: 517 root-product return arithmetic replay
+on:
+  push:
+    branches: [research/517-repair-return-lock]
+  pull_request:
+    paths:
+      - research/repair-return-517/**
+      - .github/workflows/repair-return-517.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  exact-arithmetic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+      - run: python3 research/repair-return-517/repair_return_control.py
