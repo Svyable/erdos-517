@@ -50,7 +50,7 @@ jobs:
           lake build Erdos517.Biernacki
           file=Erdos517/Rectangles.lean
           lake env lean -DwarningAsError=true "$file" | tee /tmp/rectangles
-          for decl in fejer_of_budget infinite_of_bounded infinite_of_rectangle_free joint_injective finite_forces_ratios finite_forces_arbitrarily_many; do
+          for decl in block_pressure fejer_of_budget infinite_of_bounded infinite_of_rectangle_free joint_injective finite_forces_ratios finite_forces_arbitrarily_many; do
             grep -Fx "'Erdos517.Rectangles.$decl' depends on axioms: [propext, Classical.choice, Quot.sound]" /tmp/rectangles
           done
           ! grep -Ew 'sorry|admit|axiom|sorryAx' "$file" /tmp/rectangles || exit 1

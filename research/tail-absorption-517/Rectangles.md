@@ -32,4 +32,4 @@ These interactions are compulsory but compatible with the coefficient identity f
 
 ## Verification
 
-The six audited declarations in Erdos517/Rectangles.lean are in namespace Erdos517.Rectangles. Run lake build Erdos517.Biernacki, then lake env lean -DwarningAsError=true Erdos517/Rectangles.lean with the repository toolchain and dependencies.
+The seven audited declarations in Erdos517/Rectangles.lean are in namespace Erdos517.Rectangles. Run lake build Erdos517.Biernacki, then lake env lean -DwarningAsError=true Erdos517/Rectangles.lean with the repository toolchain and dependencies.

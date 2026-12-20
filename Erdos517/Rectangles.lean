@@ -106,16 +106,15 @@ def eulerRatio (n : ℕ → ℕ) (a : ℕ → ℂ) (p : ℕ × ℕ) : ℝ :=
   ((n p.2 : ℝ)+1) / ((n p.1 : ℝ)+1) * ratio a p
 
 /-- Within one difference class, the two modulus ratios recover the pair. -/
-theorem joint_injective {n : ℕ → ℕ} (hn : StrictMono n) {a : ℕ → ℂ}
-    (ha : ∀ i, a i ≠ 0) (L k d : ℕ) :
-    Set.InjOn (fun p => (ratio a p, eulerRatio n a p)) ↑(pairs n L k d) := by
+theorem recover {n : ℕ → ℕ} (hn : StrictMono n) {a : ℕ → ℂ}
+    (ha : ∀ i, a i ≠ 0) (d : ℕ) {S : Finset (ℕ × ℕ)}
+    (pos : ∀ p ∈ S, p.1 < p.2) (same : ∀ p ∈ S, diff n p = d) :
+    Set.InjOn (fun p => (ratio a p, eulerRatio n a p)) ↑S := by
   intro p hp q hq eq
-  obtain ⟨bp, dp⟩ := mem_filter.mp hp
-  obtain ⟨bq, dq⟩ := mem_filter.mp hq
-  have u := bounds bp
-  have v := bounds bq
-  have ep := hn (show p.1 < p.2 by omega)
-  have eq' := hn (show q.1 < q.2 by omega)
+  have dp := same p hp
+  have dq := same q hq
+  have ep := hn (pos p hp)
+  have eq' := hn (pos q hq)
   unfold diff at dp dq
   have hp' : (n p.2 : ℝ) = n p.1 + (d : ℝ) := by exact_mod_cast (show n p.2 = n p.1 + d by omega)
   have hq' : (n q.2 : ℝ) = n q.1 + (d : ℝ) := by exact_mod_cast (show n q.2 = n q.1 + d by omega)
@@ -131,6 +130,16 @@ theorem joint_injective {n : ℕ → ℕ} (hn : StrictMono n) {a : ℕ → ℂ}
     linarith
   have f : n p.1 = n q.1 := by exact_mod_cast e
   exact Prod.ext (hn.injective f) (hn.injective (by omega))
+
+/-- Within one difference class, the two modulus ratios recover the pair. -/
+theorem joint_injective {n : ℕ → ℕ} (hn : StrictMono n) {a : ℕ → ℂ}
+    (ha : ∀ i, a i ≠ 0) (L k d : ℕ) :
+    Set.InjOn (fun p => (ratio a p, eulerRatio n a p)) ↑(pairs n L k d) := by
+  apply recover hn ha d
+  · intro p hp
+    have b := bounds (mem_filter.mp hp).1
+    omega
+  · exact fun _ h => (mem_filter.mp h).2
 
 /-- A finite fiber forces arbitrarily large separated families at one shift,
 with more than m distinct ratios in at least one of the two channels.
@@ -178,6 +187,45 @@ theorem finite_forces_arbitrarily_many {n : ℕ → ℕ} (hn : StrictMono n)
   finite_forces_ratios hn ha hf fin L (fun _ => m)
     ((Real.summable_nat_pow_inv.mpr (show 1 < 2 by decide)).mul_left _)
 
+/-- An arbitrary filtered block, with the original degree and coefficient maps.
+Indices in A are earlier than those in B. Every difference is below X.
+No enumeration or analyticity assumption on the filtered subseries. -/
+theorem block_pressure {n : ℕ → ℕ} (hn : StrictMono n) {a : ℕ → ℂ}
+    (ha : ∀ i, a i ≠ 0) (A B : Finset ℕ) (X m : ℕ)
+    (sep : ∀ i ∈ A, ∀ j ∈ B, i < j)
+    (span : ∀ i ∈ A, ∀ j ∈ B, n j - n i < X)
+    (dense : m^2 * X < A.card * B.card) :
+    ∃ d, 0 < d ∧ d < X ∧
+      let S := (A ×ˢ B).filter (fun p => diff n p = d)
+      m^2 < S.card ∧
+        (m < (S.image (ratio a)).card ∨ m < (S.image (eulerRatio n a)).card) := by
+  classical
+  have map : ∀ p ∈ A ×ˢ B, diff n p ∈ range X := by
+    intro p hp
+    obtain ⟨u, v⟩ := mem_product.mp hp
+    exact mem_range.mpr (span _ u _ v)
+  obtain ⟨d, hd, huge⟩ : ∃ d ∈ range X,
+      m^2 < ((A ×ˢ B).filter (fun p => diff n p = d)).card := by
+    by_contra! h
+    have b := card_le_mul_card_image_of_maps_to map (m^2) h
+    rw [card_product, card_range] at b
+    exact dense.not_ge b
+  let S := (A ×ˢ B).filter (fun p => diff n p = d)
+  have pos (p : ℕ × ℕ) (hp : p ∈ S) : p.1 < p.2 := by
+    obtain ⟨u,v⟩ := mem_product.mp (mem_filter.mp hp).1
+    exact sep _ u _ v
+  obtain ⟨p, hp⟩ := card_pos.mp (lt_of_le_of_lt (Nat.zero_le _) huge)
+  have dp := (mem_filter.mp hp).2
+  refine ⟨d, by rw [← dp]; exact Nat.sub_pos_of_lt (hn (pos p hp)), mem_range.mp hd, huge, ?_⟩
+  have hcard : S.card ≤ (S.image (ratio a)).card * (S.image (eulerRatio n a)).card := by
+    rw [← card_product]
+    exact card_le_card_of_injOn _ (fun p hp => mem_product.mpr
+      ⟨mem_image_of_mem _ hp, mem_image_of_mem _ hp⟩)
+        (recover hn ha d (fun p hp => pos p hp) (fun _ hp => (mem_filter.mp hp).2))
+  by_contra! small
+  exact huge.not_ge (hcard.trans (by rw [sq]; exact Nat.mul_le_mul small.1 small.2))
+
+#print axioms block_pressure
 #print axioms fejer_of_budget
 #print axioms infinite_of_bounded
 #print axioms infinite_of_rectangle_free
