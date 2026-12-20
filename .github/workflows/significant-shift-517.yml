@@ -22,6 +22,7 @@ jobs:
       - uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
         with:
           build: false
+      - run: python3 research/tail-absorption-517/significant_shift_control.py
       - name: Compile exact statements and audit dependencies
         run: |
           set -euo pipefail

@@ -168,8 +168,8 @@ theorem rectangle_residual_bound (a b c d h k p q r : ℂ) :
       add_le_add_right (norm_add_le _ _) _
     _ = (‖a‖*‖(r*d-k*b)-(r*d-h*c)‖ + ‖c‖*‖p*b-h*a‖) + ‖b‖*‖q*c-k*a‖ := by
       simp only [norm_mul]
-    _ ≤ _ := add_le_add_right (add_le_add_right
-      (mul_le_mul_of_nonneg_left (norm_sub_le _ _) (norm_nonneg _)) _) _
+    _ ≤ _ := add_le_add (add_le_add
+      (mul_le_mul_of_nonneg_left (norm_sub_le _ _) (norm_nonneg _)) le_rfl) le_rfl
 
 lemma four_square (a b c d e f g : ℝ) :
     (a*(b+c)+d*e+f*g)^2 ≤ (2*a^2+d^2+f^2)*(b^2+c^2+e^2+g^2) := by
