@@ -7,6 +7,8 @@ on:
       - Erdos517/TailAbsorption.lean
       - Erdos517/Carry.lean
       - Erdos517/Rectangles.lean
+      - Erdos517/Significant.lean
+      - Erdos517/Jets.lean
       - .github/workflows/tail-absorption-517.yml
   workflow_dispatch:
 permissions:
@@ -46,11 +48,22 @@ jobs:
       - name: Build the Fejer proof and check the rectangle theorems
         run: |
           set -euo pipefail
-          lake exe cache get $(awk '/^public import Mathlib/{print $3}' Erdos517/{Biernacki,RootEscape,Rouche,Factor,Coeff,Mahler,MahlerDerivativeSharp,Defs}.lean | sort -u)
-          lake build Erdos517.Biernacki
+          lake exe cache get $(awk '/^public import Mathlib/{print $3}' Erdos517/{Biernacki,RootEscape,Rouche,Factor,Coeff,Mahler,MahlerDerivativeSharp,Defs,Identity,Recurrence,Significant}.lean | sort -u)
+          lake build Erdos517.Biernacki Erdos517.Identity
           file=Erdos517/Rectangles.lean
           lake env lean -DwarningAsError=true "$file" | tee /tmp/rectangles
           for decl in block_pressure fejer_of_budget infinite_of_bounded infinite_of_rectangle_free joint_injective finite_forces_ratios finite_forces_arbitrarily_many; do
             grep -Fx "'Erdos517.Rectangles.$decl' depends on axioms: [propext, Classical.choice, Quot.sound]" /tmp/rectangles
           done
           ! grep -Ew 'sorry|admit|axiom|sorryAx' "$file" /tmp/rectangles || exit 1
+      - name: Selective Mahler, weighted divergence and zero-free prefix
+        run: |
+          set -euo pipefail
+          for file in Significant Jets; do
+            lake env lean -DwarningAsError=true "Erdos517/$file.lean" | tee "/tmp/$file"
+            ! grep -Ew 'sorry|admit|axiom|sorryAx' "Erdos517/$file.lean" "/tmp/$file" || exit 1
+          done
+          for decl in selective_charge weighted_divergence divergent_of_spaced loss_bound large_coefficient_obstruction significant_of_circles; do
+            grep -Fx "'Erdos517.Significant.$decl' depends on axioms: [propext, Classical.choice, Quot.sound]" /tmp/Significant
+          done
+          grep -Fx "'Erdos517.Jets.zero_free_prefix' depends on axioms: [propext, Classical.choice, Quot.sound]" /tmp/Jets
