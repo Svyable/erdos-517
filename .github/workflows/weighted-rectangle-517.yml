@@ -1,0 +1,23 @@
+name: 517 weighted rectangle arithmetic replay
+on:
+  push:
+    branches: [research/517-weighted-rectangle-incidence]
+  pull_request:
+    paths:
+      - research/tail-absorption-517/WeightedRectangle.md
+      - research/tail-absorption-517/weighted_rectangle_control.js
+      - .github/workflows/weighted-rectangle-517.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  exact-arithmetic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+      - run: node research/tail-absorption-517/weighted_rectangle_control.js
