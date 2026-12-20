@@ -18,9 +18,9 @@ theorem good_level_budget (δ e : ℕ → ℝ)
   have point (i : ℕ) : δ (i+1) ≤ goodIncrement δ e i + e i + δ i / 2 := by
     by_cases h : e i ≤ δ (i+1)
     · by_cases h' : δ i ≤ 2 * δ (i+1)
-      · simp [goodIncrement, h, h'] <;> linarith [he i, hd i]
-      · simp [goodIncrement, h, h'] <;> linarith [he i, hd i]
-    · simp [goodIncrement, h] <;> linarith [he i, hd i]
+      · simp [goodIncrement, h, h']; linarith [he i, hd i]
+      · simp [goodIncrement, h, h']; linarith [he i, hd i]
+    · simp [goodIncrement, h]; linarith [he i, hd i]
   have a := sum_le_sum (s := range N) (fun i _ => point i)
   rw [sum_add_distrib, sum_add_distrib] at a
   simp only [div_eq_mul_inv, ← sum_mul] at a
@@ -74,7 +74,7 @@ theorem charge_transport (r e b : ℕ → ℝ) (w : ℕ → ℕ → ℝ) (cut : 
       congr 1
       exact sum_comm
     _ ≤ (∑ i ∈ range N, e i) + ∑ j ∈ range K, b j :=
-      add_le_add_left (sum_le_sum fun j _ => column N j) _
+      add_le_add le_rfl (sum_le_sum fun j _ => column N j)
     _ ≤ _ := add_le_add (se.sum_le_tsum _ fun i _ => he i)
       (sb.sum_le_tsum _ fun j _ => hb j)
 
@@ -122,7 +122,7 @@ theorem hit_miss_pressure (A B : Finset ℕ) (x y : ℕ → ℂ) (h : ℂ)
     intro i hi
     rw [miss i hi, zero_sub, norm_neg, norm_mul, mul_pow]
   change Z*Y ≤ (X+Z)*(R+T)
-  apply (mul_le_mul_left₀ hx).mp
+  apply le_of_mul_le_mul_left ?_ hx
   calc
     X*(Z*Y) = X*Z*Y := by ring
     _ ≤ _ := hs
@@ -136,7 +136,7 @@ def remainingRow (a h : ℕ → ℂ) (d i : ℕ) : ℂ :=
 /-- Actual signed coefficient rows, with degree-indexed zeros included.
 The miss set consists of lower endpoints whose translated coefficient is zero. -/
 theorem common_shift_pressure (a h : ℕ → ℂ) (d : ℕ) (A B : Finset ℕ)
-    (row : ∀ n, (n : ℂ)*a n = ∑ j ∈ range n, h (n-j)*a j)
+    (row : ∀ n : ℕ, (n : ℂ)*a n = ∑ j ∈ range n, h (n-j)*a j)
     (hit : 0 < ∑ i ∈ A, ‖a i‖^2)
     (miss : ∀ i ∈ B, a (i+d) = 0) :
     (∑ i ∈ B, ‖a i‖^2) * (∑ i ∈ A, ‖((i+d : ℕ) : ℂ)*a (i+d)‖^2) ≤
@@ -179,7 +179,7 @@ lemma four_square (a b c d e f g : ℝ) :
 /-- The two common shifts must jointly spend residual energy on an actual
 coefficient rectangle. The upper corner need not be nonzero. -/
 theorem common_rectangle_energy (a h : ℕ → ℂ) (s u v : ℕ)
-    (row : ∀ n, (n : ℂ)*a n = ∑ j ∈ range n, h (n-j)*a j) :
+    (row : ∀ n : ℕ, (n : ℂ)*a n = ∑ j ∈ range n, h (n-j)*a j) :
     ‖(((s+u : ℕ) : ℂ)-((s+v : ℕ) : ℂ))*a (s+u)*a (s+v)‖^2 ≤
       (2*‖a s‖^2+‖a (s+v)‖^2+‖a (s+u)‖^2) *
       (‖remainingRow a h v (s+u)‖^2+‖remainingRow a h u (s+v)‖^2+
