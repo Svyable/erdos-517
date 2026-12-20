@@ -28,12 +28,13 @@ jobs:
       - uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
         with:
           build: false
-      - name: Build all three modules and audit the proof dependencies
+      - name: Build all four modules and audit the proof dependencies
         run: |
           set -euo pipefail
           lake exe cache get $(awk '/^(public )?import Mathlib/{print $NF}' Erdos517/*.lean | sort -u)
-          lake build Erdos517.PressureEscape
+          lake build Erdos517.PressureEscape Erdos517.MinimumModulus
           cat > Audit.lean <<'LEAN'
+          import Erdos517.MinimumModulus
           import Erdos517.PressureEscape
           open Erdos517.CutTransport
           #print axioms Energy.medians
@@ -66,12 +67,14 @@ jobs:
           #print axioms Energy.inward
           #print axioms Fabry.overlap_window
           #print axioms Fabry.witness_window
+          #print axioms Erdos517.Polya.infinite_of_minimum_modulus
+          #print axioms Erdos517.Polya.deep_troughs
           LEAN
           lake env lean -DwarningAsError=true Audit.lean | tee audit.txt
           python3 - <<'PY'
           import pathlib, re
           rows = re.findall(r"^'([^']+)' depends on axioms: \[([^\]]*)\]$", pathlib.Path("audit.txt").read_text(), re.M)
-          assert len(rows) == len(set(n for n,_ in rows)) == 29, rows
+          assert len(rows) == len(set(n for n,_ in rows)) == 31, rows
           for name, deps in rows:
               assert set(deps.split(", ")) <= {"propext", "Classical.choice", "Quot.sound"}, (name, deps)
           PY
