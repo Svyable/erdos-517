@@ -1,0 +1,38 @@
+name: Lean 517 significant shift defect
+on:
+  push:
+    branches: [research/517-significant-shift-defect]
+  pull_request:
+    paths:
+      - Erdos517/SignificantShift.lean
+      - .github/workflows/significant-shift-517.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  kernel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+      - uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
+        with:
+          build: false
+      - run: python3 research/tail-absorption-517/significant_shift_control.py
+      - name: Compile exact statements and audit dependencies
+        run: |
+          set -euo pipefail
+          lake env lean -DwarningAsError=true Erdos517/SignificantShift.lean | tee /tmp/shift-audit
+          python3 - <<'PY'
+          import re
+          s=open('/tmp/shift-audit').read()
+          for decl in ['good_level_budget','good_level_nonsummable','charge_transport','hit_miss_pressure','common_shift_pressure','rectangle_commutator','rectangle_residual_bound','common_rectangle_energy','rectangle_not_exact_fit']:
+              m=re.search(r"'Erdos517.Significant."+decl+r"' depends on axioms: \[([^\]]*)\]",s)
+              assert m, decl
+              assert set(filter(None,m.group(1).split(', '))) <= {'propext','Classical.choice','Quot.sound'}, m.group(0)
+          PY
+          ! grep -Ew 'sorry|admit|axiom|sorryAx' Erdos517/SignificantShift.lean /tmp/shift-audit || exit 1
