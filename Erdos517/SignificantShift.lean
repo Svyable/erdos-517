@@ -68,7 +68,7 @@ theorem charge_transport (r e b : ℕ → ℝ) (w : ℕ → ℕ → ℝ) (cut : 
       exact hw i j
   calc
     _ ≤ ∑ i ∈ range N, (e i + ∑ j ∈ range K, w i j) :=
-      sum_le_sum fun i hi => (row i).trans (add_le_add_left (widen i hi) _)
+      sum_le_sum fun i hi => (row i).trans (add_le_add le_rfl (widen i hi))
     _ = (∑ i ∈ range N, e i) + ∑ j ∈ range K, ∑ i ∈ range N, w i j := by
       rw [sum_add_distrib]
       congr 1
@@ -165,7 +165,7 @@ theorem rectangle_residual_bound (a b c d h k p q r : ℂ) :
     _ ≤ ‖a*((r*d-k*b)-(r*d-h*c)) + c*(p*b-h*a)‖ + ‖b*(q*c-k*a)‖ :=
       norm_sub_le _ _
     _ ≤ (‖a*((r*d-k*b)-(r*d-h*c))‖ + ‖c*(p*b-h*a)‖) + ‖b*(q*c-k*a)‖ :=
-      add_le_add_right (norm_add_le _ _) _
+      add_le_add (norm_add_le _ _) le_rfl
     _ = (‖a‖*‖(r*d-k*b)-(r*d-h*c)‖ + ‖c‖*‖p*b-h*a‖) + ‖b‖*‖q*c-k*a‖ := by
       simp only [norm_mul]
     _ ≤ _ := add_le_add (add_le_add
