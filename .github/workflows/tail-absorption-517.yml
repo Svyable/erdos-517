@@ -1,0 +1,34 @@
+name: Lean 517 tail absorption
+on:
+  push:
+    branches: [research/517-tail-absorption]
+  pull_request:
+    paths:
+      - Erdos517/TailAbsorption.lean
+      - .github/workflows/tail-absorption-517.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  kernel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+      - uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
+        with:
+          build: false
+      - name: Compile and audit the exact declarations
+        run: |
+          set -euo pipefail
+          file=Erdos517/TailAbsorption.lean
+          lake exe cache get $(awk '/^import /{ print $2 }' "$file")
+          lake env lean -DwarningAsError=true "$file" | tee /tmp/audit
+          for decl in tail_absorption envelope_energy row_budget; do
+            grep -Fx "'Erdos517.$decl' depends on axioms: [propext, Classical.choice, Quot.sound]" /tmp/audit
+          done
+          ! grep -Ew 'sorry|admit|axiom|sorryAx' "$file" /tmp/audit || exit 1
