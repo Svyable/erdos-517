@@ -6,6 +6,7 @@ on:
     paths:
       - Erdos517/TailAbsorption.lean
       - Erdos517/Carry.lean
+      - Erdos517/Rectangles.lean
       - .github/workflows/tail-absorption-517.yml
   workflow_dispatch:
 permissions:
@@ -42,3 +43,14 @@ jobs:
             grep -Fx "'Erdos517.$decl' depends on axioms: [propext, Quot.sound]" /tmp/carry
           done
           ! grep -Ew 'sorry|admit|axiom|sorryAx' "$file" /tmp/carry || exit 1
+      - name: Build the Fejer proof and check the rectangle theorems
+        run: |
+          set -euo pipefail
+          lake exe cache get $(awk '/^public import Mathlib/{print $3}' Erdos517/{Biernacki,RootEscape,Rouche,Factor,Coeff,Mahler,MahlerDerivativeSharp,Defs}.lean | sort -u)
+          lake build Erdos517.Biernacki
+          file=Erdos517/Rectangles.lean
+          lake env lean -DwarningAsError=true "$file" | tee /tmp/rectangles
+          for decl in fejer_of_budget infinite_of_bounded infinite_of_rectangle_free joint_injective finite_forces_ratios finite_forces_arbitrarily_many; do
+            grep -Fx "'Erdos517.Rectangles.$decl' depends on axioms: [propext, Classical.choice, Quot.sound]" /tmp/rectangles
+          done
+          ! grep -Ew 'sorry|admit|axiom|sorryAx' "$file" /tmp/rectangles || exit 1
