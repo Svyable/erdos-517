@@ -1,1 +1,69 @@
-cat: .github/workflows/fabry-energy.yml: No such file or directory
+name: Fabry energy and cut transport
+on:
+  pull_request:
+    paths:
+      - 'Erdos517/**'
+      - '.github/workflows/fabry-energy.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Verify checked-out commit
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git rev-parse HEAD
+      - uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
+        with:
+          build: false
+      - name: Build both modules and audit the proof dependencies
+        run: |
+          set -euo pipefail
+          lake exe cache get $(awk '/^(public )?import Mathlib/{print $NF}' Erdos517/{Defs,CutTransport,FabryEnergy}.lean | sort -u)
+          lake build Erdos517.FabryEnergy
+          cat > Audit.lean <<'LEAN'
+          import Erdos517.FabryEnergy
+          open Erdos517.CutTransport
+          #print axioms Energy.medians
+          #print axioms Energy.budget
+          #print axioms Energy.pairing
+          #print axioms Energy.test_charge
+          #print axioms Fabry.expansion
+          #print axioms Fabry.convergence
+          #print axioms Fabry.sparse
+          #print axioms Fabry.sublinear
+          #print axioms Fabry.half_energy_budget
+          #print axioms Fabry.exceptional
+          #print axioms Fabry.few_tests
+          #print axioms Fabry.infinite_of_extraction
+          open Erdos517.CutTransport SectionData
+          #print axioms transport
+          #print axioms selected
+          #print axioms maximal
+          #print axioms weighted
+          #print axioms shifts
+          #print axioms harmonics
+          #print axioms all_moduli
+          #print axioms exceptional
+          #print axioms Series.series_maximal
+          LEAN
+          lake env lean -DwarningAsError=true Audit.lean | tee audit.txt
+          python3 - <<'PY'
+          import pathlib, re
+          rows = re.findall(r"^'([^']+)' depends on axioms: \[([^\]]*)\]$", pathlib.Path("audit.txt").read_text(), re.M)
+          assert len(rows) == len(set(n for n,_ in rows)) == 21, rows
+          for name, deps in rows:
+              assert set(deps.split(", ")) <= {"propext", "Classical.choice", "Quot.sound"}, (name, deps)
+          PY
