@@ -13,6 +13,8 @@ on:
       - Erdos517/LevelSelection.lean
       - Erdos517/PruningCircle.lean
       - Erdos517/LargeCoefficients.lean
+      - Erdos517/LargeRectangles.lean
+      - Erdos517/LogRows.lean
       - .github/workflows/tail-absorption-517.yml
   workflow_dispatch:
 permissions:
@@ -55,7 +57,7 @@ jobs:
           lake exe cache get $(awk '/^public import Mathlib/{print $3}' Erdos517/{Biernacki,RootEscape,Rouche,Factor,Coeff,Mahler,MahlerDerivativeSharp,Defs,Identity,Recurrence,Significant,LowerOrder,Main,Order,Fejer,LevelSelection}.lean | sort -u)
           lake build Erdos517.Biernacki Erdos517.Identity Erdos517.LowerOrder
           file=Erdos517/Rectangles.lean
-          lake env lean -DwarningAsError=true "$file" | tee /tmp/rectangles
+          lake env lean -DwarningAsError=true -o .lake/build/lib/lean/Erdos517/Rectangles.olean "$file" | tee /tmp/rectangles
           for decl in block_pressure fejer_of_budget infinite_of_bounded infinite_of_rectangle_free joint_injective finite_forces_ratios finite_forces_arbitrarily_many; do
             grep -Fx "'Erdos517.Rectangles.$decl' depends on axioms: [propext, Classical.choice, Quot.sound]" /tmp/rectangles
           done
@@ -63,7 +65,7 @@ jobs:
       - name: Selective Mahler, weighted divergence and zero-free prefix
         run: |
           set -euo pipefail
-          for file in Significant Jets MaximumTerm LevelSelection PruningCircle LargeCoefficients; do
+          for file in Significant Jets MaximumTerm LevelSelection PruningCircle LargeCoefficients LargeRectangles LogRows; do
             lake env lean -DwarningAsError=true -o ".lake/build/lib/lean/Erdos517/$file.olean" "Erdos517/$file.lean" | tee "/tmp/$file"
             ! grep -Ew 'sorry|admit|axiom|sorryAx' "Erdos517/$file.lean" "/tmp/$file" || exit 1
           done
@@ -71,6 +73,9 @@ jobs:
             grep -Fx "'Erdos517.Significant.$decl' depends on axioms: [propext, Classical.choice, Quot.sound]" /tmp/Significant
           done
           grep -Fx "'Erdos517.Jets.zero_free_prefix' depends on axioms: [propext, Classical.choice, Quot.sound]" /tmp/Jets
-          for pair in MaximumTerm:level_exists MaximumTerm:level_escape MaximumTerm:slow LevelSelection:thin PruningCircle:make_circle LargeCoefficients:from_levels LargeCoefficients:finite_forces_large; do
+          for pair in MaximumTerm:level_exists MaximumTerm:level_escape MaximumTerm:slow LevelSelection:thin PruningCircle:make_circle LargeCoefficients:from_levels LargeCoefficients:finite_forces_large LargeRectangles:large_ratios LargeRectangles:finite_forces_large_ratios; do
             grep -Fx "'Erdos517.Significant.${pair#*:}' depends on axioms: [propext, Classical.choice, Quot.sound]" "/tmp/${pair%:*}"
+          done
+          for decl in simultaneous zero_free_iff finite_iff; do
+            grep -Fx "'Erdos517.LogRows.$decl' depends on axioms: [propext, Classical.choice, Quot.sound]" /tmp/LogRows
           done

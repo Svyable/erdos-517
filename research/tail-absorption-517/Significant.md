@@ -65,3 +65,17 @@ Summing proves (1). If the asserted dyadic cardinality lower bound failed eventu
 Split one such block of K large coefficients into its first and last floor(K/2) members. A positive difference below X occurs at least floor(K/2)²/X times across these two lists, with distinct endpoints. Any two of these pairs are a genuine rectangle. The ratio injection from Rectangles.lean applies algebraically, so at least one of the original or Euler-weighted modulus ratio lists has at least floor(K/2)/sqrt(X) distinct entries. Lean block_pressure proves the finite counting implication for arbitrary filtered blocks. The extraction of these blocks from E is written.
 
 The argument still permits k log k-type exponents with large coefficients, for instance n_k=ceil(k log(k+2)), k≥1, with coefficients exp(−n_k log log(n_k+3)). The series is entire by root decay and meets the magnitude threshold eventually for every ε. This illustrates compatibility of the necessary size condition with Fabry sparsity. No finite fiber is asserted for the example.
+
+## What the signed equations decide
+
+LargeRectangles.lean proves a direct consequence of (1) without using the dyadic refinement. Enumerate E in increasing order. For every L and m, there is a shift d > L with more than m² pairs of degrees from E in two separated index intervals beyond the initial L terms. One of the two ratio lists has more than m values. Otherwise bounded pair counts give quadratic lower growth of the enumerated degrees. The weighted series then converges by comparison with a constant multiple of k^(−3/2).
+
+LogRows.lean treats the signed recurrence. Given any sequence u with u₀ ≠ 0, all of the equations
+
+    (k+1) u_{k+1} = Σ_{j=0}^k b_j u_{k−j}
+
+have one unique simultaneous formal solution b. This includes all equations arising from zeros of u and from overlapping rectangles. Solving for b_k only divides by u₀. The solution may have finite radius of convergence.
+
+For a nonzero entire F, LogRows.finite_iff gives an exact coefficient test. The zero set is finite iff its Taylor sequence is a convolution P * u for some polynomial P and entire series u with u₀ ≠ 0, and the formal solution b for u converges everywhere. In the reverse direction, summing b gives an entire B, and comparing Taylor coefficients gives U′ = B U. An integrating factor proves U has no zeros. The divisor P accounts for all remaining zeros, including those at the origin.
+
+For #517 one takes F = f − w. The missing step is to rule out everywhere convergence of b for **every** such division. The forced large rectangles concern F, whereas the recurrence acts on the quotient U. The size and ratio bounds alone give no lower bound for the signed residual defining b_k after division.
