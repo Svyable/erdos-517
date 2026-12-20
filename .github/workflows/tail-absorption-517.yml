@@ -5,6 +5,7 @@ on:
   pull_request:
     paths:
       - Erdos517/TailAbsorption.lean
+      - Erdos517/Carry.lean
       - .github/workflows/tail-absorption-517.yml
   workflow_dispatch:
 permissions:
@@ -32,3 +33,12 @@ jobs:
             grep -Fx "'Erdos517.$decl' depends on axioms: [propext, Classical.choice, Quot.sound]" /tmp/audit
           done
           ! grep -Ew 'sorry|admit|axiom|sorryAx' "$file" /tmp/audit || exit 1
+          file=Erdos517/Carry.lean
+          lake env lean -DwarningAsError=true "$file" | tee /tmp/carry
+          for decl in carry_step carry_product; do
+            grep -Fx "'Erdos517.$decl' depends on axioms: [propext, Classical.choice, Quot.sound]" /tmp/carry
+          done
+          for decl in euler_rectangle euler_minor_identity; do
+            grep -Fx "'Erdos517.$decl' depends on axioms: [propext, Quot.sound]" /tmp/carry
+          done
+          ! grep -Ew 'sorry|admit|axiom|sorryAx' "$file" /tmp/carry || exit 1
