@@ -28,13 +28,13 @@ jobs:
       - uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
         with:
           build: false
-      - name: Build both modules and audit the proof dependencies
+      - name: Build all three modules and audit the proof dependencies
         run: |
           set -euo pipefail
-          lake exe cache get $(awk '/^(public )?import Mathlib/{print $NF}' Erdos517/{Defs,CutTransport,FabryEnergy}.lean | sort -u)
-          lake build Erdos517.FabryEnergy
+          lake exe cache get $(awk '/^(public )?import Mathlib/{print $NF}' Erdos517/*.lean | sort -u)
+          lake build Erdos517.PressureEscape
           cat > Audit.lean <<'LEAN'
-          import Erdos517.FabryEnergy
+          import Erdos517.PressureEscape
           open Erdos517.CutTransport
           #print axioms Energy.medians
           #print axioms Energy.budget
@@ -58,12 +58,20 @@ jobs:
           #print axioms all_moduli
           #print axioms exceptional
           #print axioms Series.series_maximal
+          #print axioms Fabry.scalar_pressure
+          #print axioms Fabry.low_escape
+          #print axioms Fabry.median_escape
+          #print axioms Energy.harmonic_square
+          #print axioms Energy.bounded_witness
+          #print axioms Energy.inward
+          #print axioms Fabry.overlap_window
+          #print axioms Fabry.witness_window
           LEAN
           lake env lean -DwarningAsError=true Audit.lean | tee audit.txt
           python3 - <<'PY'
           import pathlib, re
           rows = re.findall(r"^'([^']+)' depends on axioms: \[([^\]]*)\]$", pathlib.Path("audit.txt").read_text(), re.M)
-          assert len(rows) == len(set(n for n,_ in rows)) == 21, rows
+          assert len(rows) == len(set(n for n,_ in rows)) == 29, rows
           for name, deps in rows:
               assert set(deps.split(", ")) <= {"propext", "Classical.choice", "Quot.sound"}, (name, deps)
           PY
