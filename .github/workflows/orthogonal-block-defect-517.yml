@@ -1,0 +1,23 @@
+name: 517 orthogonal block defect arithmetic
+on:
+  push:
+    branches: [research/517-orthogonal-block-defect]
+  pull_request:
+    paths:
+      - 'research/orthogonal-block-defect-517/**'
+      - '.github/workflows/orthogonal-block-defect-517.yml'
+permissions:
+  contents: read
+jobs:
+  exact:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Verify immutable head
+        env:
+          EXPECTED: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED"
+      - name: Exact integer regression
+        run: node research/orthogonal-block-defect-517/check.cjs
