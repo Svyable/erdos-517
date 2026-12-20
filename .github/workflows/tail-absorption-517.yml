@@ -28,7 +28,7 @@ jobs:
           file=Erdos517/TailAbsorption.lean
           lake exe cache get $(awk '/^import /{ print $2 }' "$file")
           lake env lean -DwarningAsError=true "$file" | tee /tmp/audit
-          for decl in tail_absorption envelope_energy row_budget; do
+          for decl in tail_absorption envelope_energy row_budget violation_at_zero gap_counterterm; do
             grep -Fx "'Erdos517.$decl' depends on axioms: [propext, Classical.choice, Quot.sound]" /tmp/audit
           done
           ! grep -Ew 'sorry|admit|axiom|sorryAx' "$file" /tmp/audit || exit 1

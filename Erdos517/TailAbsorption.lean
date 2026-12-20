@@ -159,4 +159,78 @@ theorem row_budget (e cost : ℕ → ℝ) (b : ℝ) (hb : 0 < b)
     linarith
 
 #print axioms row_budget
+
+/-- A violation for any increasing nonnegative gap cost already occurs at zero cost.
+X contains the crossing weights (including the denominator), Y the internal
+weights. Only X needs to vanish below the gap. -/
+theorem violation_at_zero (X Y c : ℕ → ℝ) (g : ℕ)
+    (xp : ∀ j, 0 ≤ X j) (yp : ∀ j, 0 ≤ Y j)
+    (gap : ∀ j < g, X j = 0) (cp : ∀ j, 0 ≤ c j) (cm : Monotone c)
+    (sx : Summable (fun j => X j * Real.exp (2 * c j)))
+    (sy : Summable (fun j => Y j * Real.exp (2 * c j)))
+    (bad : (∑' j, X j * Real.exp (2 * c j)) ≤
+      Real.exp (2 * c g - (∑' j, Y j * Real.exp (2 * c j)) - 1)) :
+    (∑' j, X j) ≤ Real.exp (0 - (∑' j, Y j) - 1) := by
+  have grow (Z : ℕ → ℝ) (zp : ∀ j, 0 ≤ Z j) (j : ℕ) :
+      Z j ≤ Z j * Real.exp (2 * c j) :=
+    le_mul_of_one_le_right (zp j) (Real.one_le_exp_iff.mpr (by linarith [cp j]))
+  have y := (Summable.of_nonneg_of_le yp (grow Y yp) sy).tsum_le_tsum (grow Y yp) sy
+  have x := Summable.of_nonneg_of_le xp (grow X xp) sx
+  apply le_of_mul_le_mul_right _ (Real.exp_pos (2 * c g))
+  rw [← x.tsum_mul_right, ← Real.exp_add]
+  refine le_trans ((x.mul_right _).tsum_le_tsum ?_ sx) (bad.trans ?_)
+  · intro j
+    rcases lt_or_ge j g with h | h
+    · simp [gap j h]
+    exact mul_le_mul_of_nonneg_left (Real.exp_le_exp.mpr (by linarith [cm h])) (xp j)
+  · exact Real.exp_le_exp.mpr (by linarith)
+
+#print axioms violation_at_zero
+
+/-- Apply to the real projection of a polynomial-cleared coefficient row
+at m = s+j inside a gap after s. The terminal summand is rotated positive.
+A strictly earlier summand must point into the opposite open half-plane. -/
+theorem gap_counterterm (a : ℕ → ℝ) (s j d : ℕ) (hd : d < j)
+    (blank : ∀ v, s < v → v ≤ s+j → a v = 0)
+    (left : ℕ → ℝ) (short : ∀ v ≤ s+j, d < s+j-v → left v = 0)
+    (support : ∀ v, s < v → v ≤ s+j → left v = 0)
+    (row : ∑ v ∈ range (s+j+1), a v = ∑ v ∈ range (s+j+1), left v)
+    (pos : 0 < a s) :
+    ∃ v < s, a v < 0 ∧ ((range s).filter (fun i => a i ≠ 0)).card * (-a v) ≥ a s := by
+  have z : (∑ v ∈ range (s+j+1), left v) = 0 := by
+    apply sum_eq_zero
+    intro v hv
+    have h := mem_range.mp hv
+    rcases le_or_gt v s with l | l
+    · exact short v (by omega) (by omega)
+    · exact support v l (by omega)
+  rw [z, show s+j+1 = s+1+j by omega, sum_range_add, sum_range_succ] at row
+  have b : (∑ x ∈ range j, a (s+1+x)) = 0 := by
+    apply sum_eq_zero
+    intro x hx
+    have h := mem_range.mp hx
+    exact blank _ (by omega) (by omega)
+  rw [b, add_zero] at row
+  let T := (range s).filter (fun i => a i ≠ 0)
+  have et : ∑ v ∈ T, a v = ∑ v ∈ range s, a v := by
+    exact sum_subset (filter_subset _ _) fun i hi h => by
+      by_contra ne
+      exact h (mem_filter.mpr ⟨hi, ne⟩)
+  rw [← et] at row
+  have nt : T.Nonempty := by
+    by_contra h
+    rw [not_nonempty_iff_eq_empty.mp h, sum_empty] at row
+    linarith
+  by_contra! hn
+  have strict (v : ℕ) (hv : v ∈ T) : (T.card : ℝ) * (-a v) < a s := by
+    by_cases h : a v < 0
+    · exact hn v (mem_range.mp (mem_filter.mp hv).1) h
+    exact lt_of_le_of_lt (mul_nonpos_of_nonneg_of_nonpos (Nat.cast_nonneg _)
+      (neg_nonpos.mpr (le_of_not_gt h))) pos
+  have t := sum_lt_sum_of_nonempty nt strict
+  rw [← mul_sum, sum_neg_distrib, sum_const, nsmul_eq_mul] at t
+  rw [show -(∑ v ∈ T, a v) = a s by linarith] at t
+  exact lt_irrefl _ t
+
+#print axioms gap_counterterm
 end Erdos517
