@@ -224,7 +224,95 @@ theorem boundary :
     (∑ s ∈ Finset.range 2, (if 1 - s = 0 then (1 : ℂ) else -1)) ≠ (1 : ℂ) := by
   norm_num [Finset.sum_range_succ]
 
+open Finset Polynomial
+
+private theorem shift_sum {a : ℕ → ℂ} {z v : ℂ}
+    (h : HasSum (fun i => a i * z ^ i) v) (s : ℕ) :
+    HasSum (fun j => (if s ≤ j then a (j-s) else 0) * z ^ j) (z ^ s * v) := by
+  have hi : Function.Injective (fun i : ℕ => s+i) := fun _ _ he => Nat.add_left_cancel he
+  have hz : ∀ j ∉ Set.range (fun i : ℕ => s+i),
+      (if s ≤ j then a (j-s) else 0) * z ^ j = 0 := by
+    intro j hj
+    have hlt : ¬ s ≤ j := fun hsj => hj ⟨j-s,Nat.add_sub_of_le hsj⟩
+    simp [hlt]
+  apply (hi.hasSum_iff hz).mp
+  convert h.mul_left (z ^ s) using 1
+  funext i
+  simp [pow_add, mul_left_comm, mul_assoc]
+
+private theorem sum_series (S : Finset ℕ) (a : ℕ → ℕ → ℂ) (v : ℕ → ℂ) (z : ℂ)
+    (h : ∀ s, HasSum (fun i => a s i * z ^ i) (v s)) :
+    HasSum (fun j => (∑ s ∈ S, if s ≤ j then a s (j-s) else 0) * z ^ j)
+      (∑ s ∈ S, z ^ s * v s) := by
+  induction S using Finset.induction_on with
+  | empty => simp
+  | @insert s S hs ih =>
+    simpa only [sum_insert hs, add_mul] using (shift_sum (h s) s).add ih
+
+theorem polynomial_target (H : Main517) {n : ℕ → ℕ} (hn : Gaps n)
+    {a : ℕ → ℂ} (ha : ∀ j, a j ≠ 0 ↔ j ∈ Set.range n)
+    {f : ℂ → ℂ} (hf : ∀ z, HasSum (fun j => a j * z ^ j) (f z))
+    (Q P : ℂ[X]) (hQ : Q ≠ 0) :
+    {z : ℂ | Q.eval z * f z = P.eval z}.Infinite := by
+  let b := fun j => (∑ s ∈ range (Q.natDegree+1),
+    if s ≤ j then a (j-s) * Q.coeff s else 0) - P.coeff j
+  have hb : Band a b (fun s _ => Q.coeff s) Q.natDegree (P.natDegree+1) := by
+    intro j hj
+    simp only [b, coeff_eq_zero_of_natDegree_lt (show P.natDegree < j by omega), sub_zero]
+  have hg : ∀ z, HasSum (fun j => b j * z ^ j) (Q.eval z * f z - P.eval z) := by
+    intro z
+    have h₁ := sum_series (range (Q.natDegree+1)) (fun s i => a i * Q.coeff s)
+      (fun s => f z * Q.coeff s) z (fun s => by
+        convert (hf z).mul_right (Q.coeff s) using 1
+        funext i
+        ring)
+    have h₂ : HasSum (fun j => P.coeff j * z ^ j) (P.eval z) := by
+      rw [Polynomial.eval_eq_sum_range]
+      apply hasSum_sum_of_ne_finset_zero
+      intro j hj
+      rw [coeff_eq_zero_of_natDegree_lt (show P.natDegree < j by
+        simp only [mem_range] at hj; omega), zero_mul]
+    have he : (∑ s ∈ range (Q.natDegree+1), z ^ s * (f z * Q.coeff s)) =
+        Q.eval z * f z := by
+      rw [Polynomial.eval_eq_sum_range, Finset.sum_mul]
+      exact Finset.sum_congr rfl fun i _ => by ring
+    rw [he] at h₁
+    simpa only [b, sub_mul] using h₁.sub h₂
+  simpa only [sub_eq_zero] using transfer H hb hn ha
+    (Eventually.of_forall fun _ => Polynomial.leadingCoeff_ne_zero.mpr hQ)
+    (g := fun z => Q.eval z * f z - P.eval z) hg 0
+
+theorem rational_target (H : Main517) {n : ℕ → ℕ} (hn : Gaps n)
+    {a : ℕ → ℂ} (ha : ∀ k, a k ≠ 0)
+    {f : ℂ → ℂ} (hf : ∀ z, HasSum (fun k => a k * z ^ n k) (f z))
+    (Q P : ℂ[X]) (hQ : Q ≠ 0) :
+    {z : ℂ | Q.eval z ≠ 0 ∧ f z = P.eval z / Q.eval z}.Infinite := by
+  classical
+  let d := Function.extend n a (0 : ℕ → ℂ)
+  have hd : ∀ j, d j ≠ 0 ↔ j ∈ Set.range n := by
+    intro j
+    by_cases hj : j ∈ Set.range n
+    · obtain ⟨k,rfl⟩ := hj
+      exact iff_of_true (by simpa only [d, hn.1.injective.extend_apply] using ha k)
+        ⟨k,rfl⟩
+    · have hzero : d j = 0 := Function.extend_apply' _ _ _ hj
+      simp [hzero,hj]
+  have hs : ∀ z, HasSum (fun j => d j * z ^ j) (f z) := by
+    intro z
+    have hz : ∀ j ∉ Set.range n, d j * z ^ j = 0 := by
+      intro j hj
+      rw [not_not.mp (mt (hd j).mp hj), zero_mul]
+    apply (hn.1.injective.hasSum_iff hz).mp
+    simpa only [Function.comp_def,d,hn.1.injective.extend_apply] using hf z
+  have h := polynomial_target H hn hd hs Q P hQ
+  apply (h.diff Q.roots.toFinset.finite_toSet).mono
+  rintro z ⟨hz,hz'⟩
+  have hne : Q.eval z ≠ 0 := fun he => hz' (Multiset.mem_toFinset.mpr
+    ((Polynomial.mem_roots hQ).mpr he))
+  exact ⟨hne,(eq_div_iff hne).mpr ((mul_comm _ _).trans hz)⟩
+
 end FabryTransfer
+#print axioms FabryTransfer.rational_target
 #print axioms FabryTransfer.output_gaps
 #print axioms FabryTransfer.transfer
 #print axioms FabryTransfer.dilation
