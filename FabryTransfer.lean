@@ -107,7 +107,7 @@ theorem rank_bound {n m : ℕ → ℕ} (hn : StrictMono n) (hm : StrictMono m)
     have hk : k < K := hn.lt_iff_lt.mp (by omega)
     exact mem_union_right _ (mem_image.mpr ⟨(k,s),
       mem_product.mpr ⟨mem_range.mpr hk, mem_range.mpr (by exact Nat.lt_succ_of_le hs')⟩, he.symm⟩)
-  have hc := (card_le_card sub).trans ((card_union_le _ _).trans
+  have hc := (Finset.card_le_card sub).trans ((card_union_le _ _).trans
     (Nat.add_le_add (Nat.le_refl _) card_image_le))
   rw [card_image_of_injective _ hm.injective, card_product, card_range, card_range,
     card_range, card_range] at hc
@@ -126,16 +126,17 @@ theorem spread {n m : ℕ → ℕ} (hn : Gaps n) (hm : StrictMono m)
   have hk : N+1 ≤ k := (Nat.le_div_iff_mul_le hC).2 (by omega)
   have hd : k * C ≤ j-M := Nat.div_mul_le_self _ _
   have hlt : j-M < (k+1)*C := (Nat.div_lt_iff_lt_mul hC).mp (Nat.lt_succ_self k)
-  have hr : (n k : ℝ) ≤ m j := by exact_mod_cast rank_bound hn.1 hm hs j k (by omega)
+  have hr : (n k : ℝ) ≤ m j := by exact_mod_cast rank_bound hn.1 hm hs j k (by change M + k * C ≤ j; omega)
   have hj' : (j : ℝ) ≤ (M + 2 * (C : ℝ)) * k := by
     have hh : j ≤ (M + 2*C)*k := by
       rw [Nat.add_mul, Nat.mul_comm M, Nat.mul_comm (2*C), ← Nat.mul_assoc]
       rw [Nat.add_mul, Nat.one_mul] at hlt
+      have hjk : j ≤ M + k*C + C := by omega
       nlinarith [Nat.mul_le_mul_right M (show 1 ≤ k by omega), Nat.mul_le_mul_right C (show 1 ≤ k by omega)]
     exact_mod_cast hh
   have hpos : (0 : ℝ) < k := by exact_mod_cast (show 0 < k by omega)
   have hjpos : (0 : ℝ) < j := by
-    exact_mod_cast (show 0 < j by have := Nat.mul_pos (Nat.succ_pos N) hC; omega)
+    exact_mod_cast (show 0 < j by have hp : 0 < (N+1)*C := Nat.mul_pos (Nat.succ_pos N) hC; omega)
   apply (le_div_iff₀ hjpos).2
   calc
     _ ≤ max b 0 * j := mul_le_mul_of_nonneg_right (le_max_left _ _) hjpos.le
@@ -192,7 +193,7 @@ theorem output_gaps {a b : ℕ → ℂ} {T : ℕ → ℕ → ℂ} {D M : ℕ}
     have hg := gaps_unbounded_of_hasFabryGaps hn.1 hn.2 D
     obtain ⟨k,hk,htk,hbig⟩ := (hg.and_eventually
       ((hn.1.tendsto_atTop.eventually ht).and (eventually_gt_atTop (B+M)))).exists
-    have hkn := hn.1.id_le k
+    have hkn : k ≤ n k := hn.1.id_le k
     have hmem : n k+D ∈ Set.ofPred p := by
       change b (n k+D) ≠ 0
       rw [edge hb hn.1 ha k (by omega) hk]
@@ -238,7 +239,7 @@ private theorem shift_sum {a : ℕ → ℂ} {z v : ℂ}
   apply (hi.hasSum_iff hz).mp
   convert h.mul_left (z ^ s) using 1
   funext i
-  simp [pow_add, mul_left_comm, mul_assoc]
+  simp [pow_add, mul_left_comm]
 
 private theorem sum_series (S : Finset ℕ) (a : ℕ → ℕ → ℂ) (v : ℕ → ℂ) (z : ℂ)
     (h : ∀ s, HasSum (fun i => a s i * z ^ i) (v s)) :
@@ -271,7 +272,7 @@ theorem polynomial_target (H : Main517) {n : ℕ → ℕ} (hn : Gaps n)
       apply hasSum_sum_of_ne_finset_zero
       intro j hj
       rw [coeff_eq_zero_of_natDegree_lt (show P.natDegree < j by
-        simp only [mem_range] at hj; omega), zero_mul]
+        simp only [Finset.mem_range] at hj; omega), zero_mul]
     have he : (∑ s ∈ range (Q.natDegree+1), z ^ s * (f z * Q.coeff s)) =
         Q.eval z * f z := by
       rw [Polynomial.eval_eq_sum_range, Finset.sum_mul]
@@ -305,13 +306,202 @@ theorem rational_target (H : Main517) {n : ℕ → ℕ} (hn : Gaps n)
     apply (hn.1.injective.hasSum_iff hz).mp
     simpa only [Function.comp_def,d,hn.1.injective.extend_apply] using hf z
   have h := polynomial_target H hn hd hs Q P hQ
-  apply (h.diff Q.roots.toFinset.finite_toSet).mono
+  apply (h.sdiff Q.roots.toFinset.finite_toSet).mono
   rintro z ⟨hz,hz'⟩
   have hne : Q.eval z ≠ 0 := fun he => hz' (Multiset.mem_toFinset.mpr
     ((Polynomial.mem_roots hQ).mpr he))
   exact ⟨hne,(eq_div_iff hne).mpr ((mul_comm _ _).trans hz)⟩
 
+
+-- Taylor-series uniqueness from Erdos517/Coeff.lean, isolated for replay.
+open Nat in
+noncomputable def taylorCoeff (f : ℂ → ℂ) (m : ℕ) : ℂ := (m ! : ℂ)⁻¹ * iteratedDeriv m f 0
+
+/-- A power series that converges everywhere is a power series expansion on the whole plane. -/
+theorem hasFPowerSeriesOnBall_of_hasSum {d : ℕ → ℂ} {f : ℂ → ℂ}
+    (h : ∀ z : ℂ, HasSum (fun m => d m * z ^ m) (f z)) :
+    HasFPowerSeriesOnBall f (FormalMultilinearSeries.ofScalars ℂ d) 0 ⊤ := by
+  set p := FormalMultilinearSeries.ofScalars ℂ d
+  have hrad : p.radius = ⊤ := by
+    refine ENNReal.eq_top_of_forall_nnreal_le fun r => ?_
+    have ht : Tendsto (fun m => d m * ((r : ℝ) : ℂ) ^ m) atTop (nhds 0) :=
+      (h (r : ℝ)).summable.tendsto_atTop_zero
+    obtain ⟨C, hC⟩ := ht.norm.bddAbove_range
+    refine p.le_radius_of_bound C fun m => ?_
+    have := hC ⟨m, rfl⟩
+    simpa [p, FormalMultilinearSeries.ofScalars_norm, norm_pow, Complex.norm_real] using this
+  exact
+    { r_le := hrad.ge
+      r_pos := ENNReal.zero_lt_top
+      hasSum := fun {y} _ => by
+        simpa [p, FormalMultilinearSeries.ofScalars_apply_eq, smul_eq_mul, mul_comm] using h y }
+
+/-- A power series that converges everywhere defines an entire function. -/
+theorem differentiable_of_hasSum {d : ℕ → ℂ} {f : ℂ → ℂ}
+    (h : ∀ z : ℂ, HasSum (fun m => d m * z ^ m) (f z)) : Differentiable ℂ f := fun z =>
+  ((hasFPowerSeriesOnBall_of_hasSum h).analyticAt_of_mem (by simp)).differentiableAt
+
+/-- A power series that sums to zero everywhere has zero coefficients. -/
+theorem eq_zero_of_hasSum_zero {d : ℕ → ℂ} (h : ∀ z : ℂ, HasSum (fun m => d m * z ^ m) 0) :
+    d = 0 := by
+  have hp := (hasFPowerSeriesOnBall_of_hasSum (f := fun _ => (0 : ℂ)) h).hasFPowerSeriesAt.eq_zero
+  exact (FormalMultilinearSeries.ofScalars_series_eq_zero (E := ℂ)).mp hp
+
+/-- Re-index a lacunary series as an ordinary power series. -/
+theorem hasSum_extend {n : ℕ → ℕ} (hn : Function.Injective n) {a : ℕ → ℂ} {f : ℂ → ℂ}
+    (hsum : ∀ z, HasSum (fun k => a k * z ^ n k) (f z)) (z : ℂ) :
+    HasSum (fun m => Function.extend n a 0 m * z ^ m) (f z) := by
+  have hx : (fun m => Function.extend n a 0 m * z ^ m) =
+      Function.extend n (fun k => a k * z ^ n k) 0 := by
+    funext m
+    by_cases hm : ∃ k, n k = m
+    · obtain ⟨k, rfl⟩ := hm
+      simp [hn.extend_apply]
+    · simp [Function.extend_apply' _ _ _ hm]
+  rw [hx, hasSum_extend_zero hn]
+  exact hsum z
+
+/-- Two power series expansions of the same function on `ℂ` have equal coefficients. -/
+theorem taylorCoeff_eq_of_hasSum {f : ℂ → ℂ} (hf : Differentiable ℂ f) {e : ℕ → ℂ}
+    (he : ∀ z, HasSum (fun m => e m * z ^ m) (f z)) (m : ℕ) : e m = taylorCoeff f m := by
+  have ht : ∀ z, HasSum (fun m => taylorCoeff f m * z ^ m) (f z) := fun z => by
+    have := Complex.hasSum_taylorSeries_of_entire hf 0 z
+    simpa [taylorCoeff, smul_eq_mul, mul_comm, mul_left_comm, mul_assoc] using this
+  have h0 := eq_zero_of_hasSum_zero (d := fun m => e m - taylorCoeff f m) fun z => by
+    simpa [sub_mul] using (he z).sub (ht z)
+  exact sub_eq_zero.mp (congrFun h0 m)
+
+
+open Nat in
+private theorem euler_step {a : ℕ → ℂ} {f : ℂ → ℂ}
+    (hf : ∀ z, HasSum (fun j => a j * z ^ j) (f z)) (z : ℂ) :
+    HasSum (fun j => (a j * j) * z ^ j) (z * deriv f z) := by
+  have hd := differentiable_of_hasSum hf
+  have hd' : Differentiable ℂ (deriv f) := hd.deriv
+  have hs : HasSum (fun j => taylorCoeff (deriv f) j * z ^ j) (deriv f z) := by
+    simpa [taylorCoeff, smul_eq_mul, mul_comm, mul_left_comm, mul_assoc] using
+      Complex.hasSum_taylorSeries_of_entire hd' 0 z
+  have h := shift_sum hs 1
+  rw [pow_one] at h
+  convert h using 1
+  funext j
+  cases j with
+  | zero => simp
+  | succ j =>
+    rw [taylorCoeff_eq_of_hasSum hd hf (j+1)]
+    rw [if_pos (show 1 ≤ j+1 by omega), Nat.add_sub_cancel, taylorCoeff, taylorCoeff,
+      iteratedDeriv_succ', factorial_succ, Nat.cast_mul]
+    have hp : (j ! : ℂ) ≠ 0 := by exact_mod_cast (Nat.factorial_pos j).ne'
+    have hq : ((j+1 : ℕ) : ℂ) ≠ 0 := by exact_mod_cast (Nat.succ_ne_zero j)
+    field_simp
+
+noncomputable def theta (f : ℂ → ℂ) (z : ℂ) := z * deriv f z
+
+private theorem theta_pow {a : ℕ → ℂ} {f : ℂ → ℂ}
+    (hf : ∀ z, HasSum (fun j => a j * z ^ j) (f z)) (k : ℕ) :
+    ∀ z, HasSum (fun j => (a j * (j : ℂ) ^ k) * z ^ j) (theta^[k] f z) := by
+  induction k with
+  | zero => simpa using hf
+  | succ k ih =>
+    intro z
+    rw [Function.iterate_succ_apply']
+    simpa only [theta, pow_succ, mul_assoc] using
+      euler_step (a := fun j => a j * (j : ℂ) ^ k) ih z
+
+noncomputable def applySymbol (P : ℂ[X]) (f : ℂ → ℂ) (z : ℂ) :=
+  ∑ k ∈ range (P.natDegree+1), P.coeff k * theta^[k] f z
+
+private theorem symbol_series {a : ℕ → ℂ} {f : ℂ → ℂ}
+    (hf : ∀ z, HasSum (fun j => a j * z ^ j) (f z)) (P : ℂ[X]) (z : ℂ) :
+    HasSum (fun j => (a j * P.eval (j : ℂ)) * z ^ j) (applySymbol P f z) := by
+  simp only [Polynomial.eval_eq_sum_range, Finset.mul_sum, Finset.sum_mul, applySymbol]
+  generalize range (P.natDegree+1) = S
+  induction S using Finset.induction_on with
+  | empty => simp
+  | @insert k S hk ih =>
+    simp only [sum_insert hk]
+    apply HasSum.add _ ih
+    convert (theta_pow hf k z).mul_left (P.coeff k) using 1
+    funext j
+    ring
+
+noncomputable def operator (D : ℕ) (T : ℕ → ℂ[X]) (f : ℂ → ℂ) (z : ℂ) :=
+  ∑ s ∈ range (D+1), z ^ s * applySymbol (T s) f z
+
+theorem operator_band {a : ℕ → ℂ} {f : ℂ → ℂ}
+    (hf : ∀ z, HasSum (fun j => a j * z ^ j) (f z))
+    (D : ℕ) (T : ℕ → ℂ[X]) (P : ℂ[X]) :
+    ∃ b, Band a b (fun s j => (T s).eval (j : ℂ)) D (P.natDegree+1) ∧
+      ∀ z, HasSum (fun j => b j * z ^ j) (operator D T f z - P.eval z) := by
+  let b := fun j => (∑ s ∈ range (D+1),
+    if s ≤ j then a (j-s) * (T s).eval ((j-s : ℕ) : ℂ) else 0) - P.coeff j
+  refine ⟨b, ?_, ?_⟩
+  · intro j hj
+    simp only [b, coeff_eq_zero_of_natDegree_lt (show P.natDegree < j by omega), sub_zero]
+  intro z
+  have h₁ := sum_series (range (D+1)) (fun s i => a i * (T s).eval (i : ℂ))
+    (fun s => applySymbol (T s) f z) z (fun s => symbol_series hf (T s) z)
+  have h₂ : HasSum (fun j => P.coeff j * z ^ j) (P.eval z) := by
+    rw [Polynomial.eval_eq_sum_range]
+    apply hasSum_sum_of_ne_finset_zero
+    intro j hj
+    rw [coeff_eq_zero_of_natDegree_lt (show P.natDegree < j by
+      simp only [Finset.mem_range] at hj; omega), zero_mul]
+  simpa only [operator, b, sub_mul] using h₁.sub h₂
+
+theorem top_nonzero {P : ℂ[X]} (h : P ≠ 0) :
+    ∀ᶠ j : ℕ in atTop, P.eval (j : ℂ) ≠ 0 := by
+  have hi : Function.Injective (fun j : ℕ => (j : ℂ)) := Nat.cast_injective
+  have hf := P.roots.toFinset.finite_toSet.preimage hi.injOn
+  obtain ⟨B,hB⟩ := hf.bddAbove
+  filter_upwards [eventually_gt_atTop B] with j hj
+  exact fun he => (not_le.mpr hj) (hB (show (j : ℂ) ∈ P.roots.toFinset from
+    Multiset.mem_toFinset.mpr ((Polynomial.mem_roots h).mpr he)))
+
+/-- Unconditional closure under polynomial Euler operators and finite edits. -/
+theorem operator_fabry {n : ℕ → ℕ} (hn : Gaps n)
+    {a : ℕ → ℂ} (ha : ∀ k, a k ≠ 0)
+    {f : ℂ → ℂ} (hf : ∀ z, HasSum (fun k => a k * z ^ n k) (f z))
+    (D : ℕ) (T : ℕ → ℂ[X]) (ht : T D ≠ 0) (P : ℂ[X]) :
+    ∃ (m : ℕ → ℕ) (c : ℕ → ℂ), Gaps m ∧ (∀ i, c i ≠ 0) ∧
+      ∀ z, HasSum (fun i => c i * z ^ m i) (operator D T f z - P.eval z) := by
+  classical
+  have ha' : ∀ j, Function.extend n a (0 : ℕ → ℂ) j ≠ 0 ↔ j ∈ Set.range n := by
+    intro j
+    by_cases hj : j ∈ Set.range n
+    · obtain ⟨k,rfl⟩ := hj
+      exact iff_of_true (by simpa only [hn.1.injective.extend_apply] using ha k) ⟨k,rfl⟩
+    · simp [Function.extend_apply' _ _ _ (show ¬ ∃ k, n k = j from hj),hj]
+  obtain ⟨b,hb,hs⟩ := operator_band (hasSum_extend hn.1.injective hf) D T P
+  obtain ⟨m,hm,he⟩ := output_gaps hb hn ha' (top_nonzero ht)
+  refine ⟨m,b ∘ m,hm,fun i => (he _).mpr ⟨i,rfl⟩,?_⟩
+  intro z
+  have hz : ∀ j ∉ Set.range m, b j * z ^ j = 0 := by
+    intro j hj
+    rw [not_not.mp (mt (he j).mp hj), zero_mul]
+  exact (hm.1.injective.hasSum_iff hz).mpr (hs z)
+
+theorem operator_target (H : Main517) {n : ℕ → ℕ} (hn : Gaps n)
+    {a : ℕ → ℂ} (ha : ∀ k, a k ≠ 0)
+    {f : ℂ → ℂ} (hf : ∀ z, HasSum (fun k => a k * z ^ n k) (f z))
+    (D : ℕ) (T : ℕ → ℂ[X]) (ht : T D ≠ 0) (P : ℂ[X]) :
+    {z : ℂ | operator D T f z = P.eval z}.Infinite := by
+  obtain ⟨m,c,hm,hc,hs⟩ := operator_fabry hn ha hf D T ht P
+  simpa only [sub_eq_zero] using H (f := fun z => operator D T f z - P.eval z) hm hc hs 0
+
+theorem operator_rational (H : Main517) {n : ℕ → ℕ} (hn : Gaps n)
+    {a : ℕ → ℂ} (ha : ∀ k, a k ≠ 0)
+    {f : ℂ → ℂ} (hf : ∀ z, HasSum (fun k => a k * z ^ n k) (f z))
+    (D : ℕ) (T : ℕ → ℂ[X]) (ht : T D ≠ 0) (Q P : ℂ[X]) (hQ : Q ≠ 0) :
+    {z : ℂ | Q.eval z ≠ 0 ∧ operator D T f z = P.eval z / Q.eval z}.Infinite := by
+  obtain ⟨m,c,hm,hc,hs⟩ := operator_fabry hn ha hf D T ht 0
+  have hs' : ∀ z, HasSum (fun k => c k * z ^ m k) (operator D T f z) := by
+    simpa using hs
+  exact rational_target H hm hc hs' Q P hQ
+
 end FabryTransfer
+#print axioms FabryTransfer.operator_fabry
+#print axioms FabryTransfer.operator_rational
 #print axioms FabryTransfer.rational_target
 #print axioms FabryTransfer.output_gaps
 #print axioms FabryTransfer.transfer
