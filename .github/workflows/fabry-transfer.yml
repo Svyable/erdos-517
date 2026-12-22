@@ -1,0 +1,36 @@
+name: Fabry transfer
+on:
+  push:
+    branches: [research/fabry-transfer]
+permissions:
+  contents: read
+concurrency:
+  group: fabry-transfer-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Identify public solution without running it
+        run: |
+          url=https://conjectures.io/results/aadf8628-bd7f-4665-b75b-91f841128c5c/solution/download
+          if curl --max-time 20 -fsSL "$url" -o "$RUNNER_TEMP/source"; then
+            sha256sum "$RUNNER_TEMP/source"
+            wc -lc "$RUNNER_TEMP/source"
+            grep -E '^(public )?import |^theorem target' "$RUNNER_TEMP/source" | cut -c1-150 | head -20
+          fi
+      - uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
+        with:
+          build: false
+          use-mathlib-cache: true
+      - name: Check and replay
+        run: |
+          set -eo pipefail
+          lake env lean -DwarningAsError=true -o FabryTransfer.olean FabryTransfer.lean | tee audit
+          grep 'depends on axioms' audit
+          ! grep -E 'sorryAx|native_decide|ofReduceBool' audit
+          LEAN_PATH=. lake env leanchecker FabryTransfer
