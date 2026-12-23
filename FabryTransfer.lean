@@ -2529,6 +2529,130 @@ end Spine
 #print axioms FabryTransfer.Spine.mask
 #print axioms FabryTransfer.Spine.deep_windows
 #print axioms FabryTransfer.Spine.main_iff_deepSpike
+
+namespace Balance
+
+/-- If a complex row cancels, some cut leaves at least a quarter of its
+absolute mass on each side. The cut itself is occupied. -/
+theorem quarter {N : ℕ} (v : ℕ → ℂ) (hz : ∑ i ∈ range N, v i = 0)
+    (hp : 0 < ∑ i ∈ range N, ‖v i‖) :
+    ∃ i < N, v i ≠ 0 ∧
+      (∑ l ∈ range (i+1), ‖v l‖) ≤ 3 * ∑ r ∈ Ico (i+1) N, ‖v r‖ ∧
+      (∑ r ∈ Ico (i+1) N, ‖v r‖) ≤ 3 * ∑ l ∈ range (i+1), ‖v l‖ := by
+  classical
+  let F := fun k => ∑ i ∈ range k, ‖v i‖
+  have hpos : 0 < F N := hp
+  have h : ∃ k, F N ≤ 4 * F k := ⟨N, by linarith⟩
+  have he := Nat.find_spec h
+  have hle : Nat.find h ≤ N := Nat.find_min' h (by linarith)
+  generalize hh : Nat.find h = k at he hle
+  cases k with
+  | zero => rw [show F 0 = 0 by simp [F]] at he; linarith
+  | succ i =>
+    have hl : 4 * F i < F N := lt_of_not_ge (Nat.find_min h (by omega : i < Nat.find h))
+    have hi := mem_range.mpr (by omega : i < N)
+    have hs := sum_erase_add _ v hi
+    rw [hz] at hs
+    have hb := norm_sum_le ((range N).erase i) v
+    rw [eq_neg_of_add_eq_zero_left hs,norm_neg] at hb
+    have ht : (∑ l ∈ (range N).erase i, ‖v l‖) + ‖v i‖ = F N :=
+      sum_erase_add _ _ hi
+    have ha : F (i+1) = F i + ‖v i‖ := sum_range_succ _ _
+    have hd : F (i+1) + (∑ r ∈ Ico (i+1) N, ‖v r‖) = F N :=
+      sum_range_add_sum_Ico _ hle
+    refine ⟨i,by omega,?_,?_,?_⟩
+    · intro hv
+      rw [hv,norm_zero] at ha
+      linarith
+    · change F (i+1) ≤ _
+      linarith
+    · change _ ≤ 3 * F (i+1)
+      linarith
+
+/-- Columns l < r separate as the row advances by at least W. -/
+def Tilt (h : ℕ → ℂ) (T W : ℕ) : Prop :=
+  (∀ d, T ≤ d → h d ≠ 0) ∧
+  ∀ x y d : ℕ, T ≤ x → x < y → W ≤ d →
+    10 * ‖h x‖ * ‖h (y+d)‖ ≤ ‖h y‖ * ‖h (x+d)‖
+
+noncomputable def cell (a h : ℕ → ℂ) (j i : ℕ) : ℂ :=
+  if i ≤ j then a i * h (j-i) else 0
+
+def Clear (a : ℕ → ℂ) (T j : ℕ) : Prop :=
+  ∀ i ≤ j, a i ≠ 0 → T ≤ j-i
+
+def Split (a h : ℕ → ℂ) (N j i : ℕ) : Prop :=
+  0 < ∑ l ∈ range (i+1), ‖cell a h j l‖ ∧
+  (∑ l ∈ range (i+1), ‖cell a h j l‖) ≤ 3 * ∑ r ∈ Ico (i+1) N, ‖cell a h j r‖ ∧
+  (∑ r ∈ Ico (i+1) N, ‖cell a h j r‖) ≤ 3 * ∑ l ∈ range (i+1), ‖cell a h j l‖
+
+variable {a h : ℕ → ℂ} {P : ℂ[X]} {T W N j k i m : ℕ}
+
+theorem split_exists (hr : Relation517 a P h) (hd : P.natDegree < T)
+    (hn : ∀ d, T ≤ d → h d ≠ 0) (hm : a m ≠ 0) (hj : m ≤ j) (hj' : j < N)
+    (hc : Clear a T j) : ∃ i < N, a i ≠ 0 ∧ Split a h N j i := by
+  have hz : ∑ i ∈ range N, cell a h j i = 0 := by
+    have he : ∑ i ∈ range (j+1), cell a h j i = Conv a h j := by
+      unfold Conv
+      refine sum_congr rfl fun i hi => ?_
+      exact ite_eq_left (Nat.le_of_lt_succ (mem_range.mp hi))
+    rw [← sum_subset (range_mono (show j+1 ≤ N by omega)) (f := cell a h j)
+      (by intro i _ hi; simp only [mem_range] at hi; simp [cell,show ¬ i ≤ j by omega]),
+      he,← hr]
+    refine sum_eq_zero fun i hi => ?_
+    by_cases hv : a i = 0
+    · simp [hv]
+    rw [coeff_eq_zero_of_natDegree_lt (hd.trans_le (hc i (Nat.le_of_lt_succ (mem_range.mp hi)) hv)),mul_zero]
+  have pos : 0 < ∑ i ∈ range N, ‖cell a h j i‖ := by
+    refine lt_of_lt_of_le ?_ (single_le_sum (f := fun i => ‖cell a h j i‖)
+      (fun i _ => norm_nonneg _) (mem_range.mpr (by omega : m < N)))
+    rw [cell,ite_eq_left hj]
+    exact norm_pos_iff.mpr (mul_ne_zero hm (hn _ (hc m hj hm)))
+  obtain ⟨i,hi,hv,hu⟩ := quarter (cell a h j) hz pos
+  refine ⟨i,hi,?_,?_,hu⟩
+  · intro hh
+    simp [cell,hh] at hv
+  exact lt_of_lt_of_le (norm_pos_iff.mpr hv) (single_le_sum
+    (f := fun l => ‖cell a h j l‖) (fun l _ => norm_nonneg _) (mem_range.mpr (Nat.lt_succ_self i)))
+
+theorem separate (ht : Tilt h T W) (hc : Clear a T j) (hjk : j ≤ k) (hw : W ≤ k-j)
+    (hs : Split a h N j i) (hs' : Split a h N k i) : False := by
+  let L := fun b => ∑ l ∈ range (i+1), ‖cell a h b l‖
+  let U := fun b => ∑ r ∈ Ico (i+1) N, ‖cell a h b r‖
+  have cmp : 10 * (L k * U j) ≤ L j * U k := by
+    unfold L U
+    rw [Finset.sum_mul,Finset.sum_mul,Finset.mul_sum]
+    refine sum_le_sum fun l hl => ?_
+    simp only [Finset.mul_sum]
+    refine sum_le_sum fun r hr => ?_
+    have hlr : l < r := by
+      have := mem_range.mp hl
+      have := (mem_Ico.mp hr).1
+      omega
+    by_cases hrj : r ≤ j
+    · have hlj := hlr.le.trans hrj
+      simp only [cell,ite_eq_left hrj,ite_eq_left hlj,ite_eq_left (hrj.trans hjk),
+        ite_eq_left (hlj.trans hjk),norm_mul]
+      by_cases har : a r = 0
+      · simp [har]
+      have hh := ht.2 (j-r) (j-l) (k-j) (hc r hrj har) (by omega) hw
+      rw [show j-l+(k-j) = k-l by omega,show j-r+(k-j) = k-r by omega] at hh
+      nlinarith only [mul_le_mul_of_nonneg_left hh (mul_nonneg (norm_nonneg (a l)) (norm_nonneg (a r)))]
+    rw [show cell a h j r = 0 from ite_eq_right hrj, norm_zero,mul_zero,mul_zero]
+    positivity
+  have h₁ : L j ≤ 3 * U j := hs.2.1
+  have h₂ : U k ≤ 3 * L k := hs'.2.2
+  have hp : 0 < L j := hs.1
+  have hq : 0 < L k := hs'.1
+  have hu : 0 < U j := by linarith
+  nlinarith [mul_le_mul h₁ h₂ (by linarith [show 0 ≤ U k by unfold U; positivity]) (by positivity),
+    mul_pos hq hu]
+
+end Balance
+
+#print axioms FabryTransfer.Balance.quarter
+#print axioms FabryTransfer.Balance.split_exists
+#print axioms FabryTransfer.Balance.separate
 end FabryTransfer
 #print axioms FabryTransfer.Charge.strip_identity
 #print axioms FabryTransfer.Charge.unique_charge
