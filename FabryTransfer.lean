@@ -2802,8 +2802,8 @@ theorem factorial_obstruction :
   let x := T+W
   have he := ht.2 x (x+1) W (by unfold x; omega) (by omega) le_rfl
   rw [show x+1+W = x+W+1 by omega] at he
-  simp only [Charge.facInv,norm_inv,Complex.norm_natCast,Nat.factorial_succ,
-    Nat.cast_mul,Nat.cast_add,Nat.cast_one] at he
+  simp only [Charge.facInv,norm_inv,Complex.norm_natCast] at he
+  simp only [Nat.factorial_succ,Nat.cast_mul,Nat.cast_add,Nat.cast_one] at he
   have hx := hp x
   have hy := hp (x+W)
   field_simp at he
