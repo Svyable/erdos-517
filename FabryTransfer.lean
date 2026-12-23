@@ -2331,7 +2331,7 @@ theorem mask {n : ℕ → ℕ} (hn : Gaps n) (m D : ℕ) :
         unfold j at this
         omega
       rw [show t (k+1) = j+1 by unfold j; omega,Nat.mul_add,Nat.mul_one]
-      have := Nat.mul_le_mul_left L (Nat.succ_pos N)
+      have := Nat.mul_le_mul_left L (show 1 ≤ N+1 by omega)
       rw [Nat.mul_one] at this
       omega
     intro k _ he i
@@ -2383,6 +2383,43 @@ theorem deep_windows {n : ℕ → ℕ} (hn : Gaps n) (hw : Windows a m)
   obtain ⟨hk₁,hk₂⟩ := Finset.mem_Icc.mp hk
   exact ⟨k,Finset.mem_Icc.mpr ⟨by omega,hk₂⟩,hgap k (by omega) he,hb⟩
 
+
+/-- Just one unit-size spike per depth suffices. The radius cannot depend on depth. -/
+def DeepSpike : Prop :=
+  ∀ {n : ℕ → ℕ}, Gaps n → ∀ {a : ℕ → ℂ}, EntireSeq a →
+    (∀ j, a j ≠ 0 ↔ j ∈ Set.range n) → ∀ P : ℂ[X], P ≠ 0 →
+      ∃ R : ℕ, ∀ D : ℕ, ∃ k : ℕ, (∀ i, n i + D < n 0+k ∨ n 0+k+D < n i) ∧
+        1 < ‖quotient a (n 0) P k‖ * (R : ℝ)^k
+
+theorem main_iff_deepSpike : Main517 ↔ DeepSpike := by
+  constructor
+  · intro H n hn b he hb P hp
+    let L : ℂ →ₗ[ℂ] ℂ[X] := LinearMap.toSpanSingleton ℂ ℂ[X] P
+    have hL : L 1 = P := by simp [L]
+    obtain ⟨R,hR⟩ := deep_windows hn (main_iff_windows.mp H hn he hb)
+      L (K := {1}) isCompact_singleton (by simpa only [Set.mem_singleton_iff,forall_eq,hL] using hp)
+    refine ⟨R,fun D => ?_⟩
+    obtain ⟨M,hM⟩ := hR D 0 1
+    obtain ⟨k,_,hg,hk⟩ := hM 1 rfl
+    rw [hL] at hk
+    exact ⟨k,hg,hk⟩
+  intro H
+  apply main_iff_noRelation.mpr
+  intro n hn b he hb P hp h hh hr
+  have pivot : Pivot b (n 0) := by
+    refine ⟨(hb _).mpr ⟨0,rfl⟩,fun i hi => ?_⟩
+    by_contra h'
+    obtain ⟨j,rfl⟩ := (hb _).mp h'
+    exact hi.not_ge (hn.1.monotone (Nat.zero_le j))
+  rw [(relation_iff_quotient pivot P h).mp hr] at hh
+  obtain ⟨R,hR⟩ := H hn he hb P hp
+  have ht := (hh (R : ℂ)).tendsto_atTop_zero.norm
+  obtain ⟨D,hD⟩ := eventually_atTop.1 (ht.eventually (gt_mem_nhds (by simp : ‖(0 : ℂ)‖ < 1)))
+  obtain ⟨k,hg,hk⟩ := hR D
+  have h₀ := hg 0
+  have hlt : ‖quotient b (n 0) P k‖ * (R : ℝ)^k < 1 := by
+    simpa [norm_mul,norm_pow] using hD k (by omega)
+  exact hk.not_ge hlt.le
 end Spine
 
 #print axioms FabryTransfer.Spine.relation_iff_quotient
@@ -2394,6 +2431,7 @@ end Spine
 #print axioms FabryTransfer.Spine.sparse_recovery
 #print axioms FabryTransfer.Spine.mask
 #print axioms FabryTransfer.Spine.deep_windows
+#print axioms FabryTransfer.Spine.main_iff_deepSpike
 end FabryTransfer
 #print axioms FabryTransfer.Charge.strip_identity
 #print axioms FabryTransfer.Charge.unique_charge
