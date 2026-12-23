@@ -2247,28 +2247,18 @@ def Windows (a : ℕ → ℂ) (m : ℕ) : Prop :=
     ∃ R J : ℕ, 0 < J ∧ ∀ {t : ℕ → ℕ}, Budget J t → ∀ (B : ℝ) (N : ℕ), ∃ M : ℕ, ∀ v ∈ K,
       ∃ k ∈ Finset.Icc N M, t k = t (k+1) ∧ B < ‖quotient a m (L v) k‖ * (R : ℝ)^k
 
-theorem windows_iff (hpiv : Pivot a m) (ha : EntireSeq a) :
-    Windows a m ↔ ∀ P : ℂ[X], P ≠ 0 → ¬ EntireSeq (quotient a m P) := by
-  constructor
-  · intro hw P hp he
-    let L : ℂ →ₗ[ℂ] ℂ[X] := LinearMap.toSpanSingleton ℂ ℂ[X] P
-    have hL : L 1 = P := by simp [L]
-    obtain ⟨R,J,_,hR⟩ := hw L {1} isCompact_singleton (by simpa only [Set.mem_singleton_iff,
-      forall_eq,hL] using hp)
-    obtain ⟨B,hB⟩ := (entire_iff _).mp he R
-    have ht : Thin (fun _ => 0) := ⟨monotone_const,fun L => ⟨0,fun k => by simp⟩⟩
-    obtain ⟨M,hM⟩ := hR ⟨ht.1,ht.2 J⟩ B 0
-    obtain ⟨k,_,_,hk⟩ := hM 1 rfl
-    rw [hL] at hk
-    exact (hB k).not_gt hk
-  intro he E _ _ _ L K hK hL
+theorem family_windows (hpiv : Pivot a m) (ha : EntireSeq a)
+    (L : V →ₗ[ℂ] ℂ[X]) {K : Set V} (hK : IsCompact K)
+    (he : ∀ v ∈ K, ¬ EntireSeq (quotient a m (L v))) :
+    ∃ R J : ℕ, 0 < J ∧ ∀ {t : ℕ → ℕ}, Budget J t → ∀ (B : ℝ) (N : ℕ), ∃ M : ℕ, ∀ v ∈ K,
+      ∃ k ∈ Finset.Icc N M, t k = t (k+1) ∧ B < ‖quotient a m (L v) k‖ * (R : ℝ)^k := by
   obtain ⟨r,hr⟩ := common_radius a m L
   let R := 2*(r+1)
   obtain ⟨J,hj,hrec⟩ := positive_recovery hpiv ha (Nat.succ_pos r)
   refine ⟨R,J,hj,?_⟩
   intro t ht B N
-  let w := fun k (v : E) => ‖quotient a m (L v) k‖ * (R : ℝ)^k
-  let O := fun k => {v : E | (N ≤ k ∧ t k = t (k+1)) ∧ B < w k v}
+  let w := fun k (v : V) => ‖quotient a m (L v) k‖ * (R : ℝ)^k
+  let O := fun k => {v : V | (N ≤ k ∧ t k = t (k+1)) ∧ B < w k v}
   have ho : ∀ k, IsOpen (O k) := by
     intro k
     by_cases hk : N ≤ k ∧ t k = t (k+1)
@@ -2280,7 +2270,7 @@ theorem windows_iff (hpiv : Pivot a m) (ha : EntireSeq a) :
     intro v hv
     rw [Set.mem_iUnion]
     by_contra h
-    apply he _ (hL v hv)
+    apply he v hv
     apply (hr v).mp
     apply down L (Nat.le_succ r)
     apply hrec (L v) ht
@@ -2297,6 +2287,23 @@ theorem windows_iff (hpiv : Pivot a m) (ha : EntireSeq a) :
   obtain ⟨k,hk⟩ := Set.mem_iUnion.mp (hS hv)
   obtain ⟨hs,hw⟩ := Set.mem_iUnion.mp hk
   exact ⟨k,Finset.mem_Icc.mpr ⟨hw.1.1,Finset.le_sup (f := id) hs⟩,hw.1.2,hw.2⟩
+
+theorem windows_iff (hpiv : Pivot a m) (ha : EntireSeq a) :
+    Windows a m ↔ ∀ P : ℂ[X], P ≠ 0 → ¬ EntireSeq (quotient a m P) := by
+  constructor
+  · intro hw P hp he
+    let L : ℂ →ₗ[ℂ] ℂ[X] := LinearMap.toSpanSingleton ℂ ℂ[X] P
+    have hL : L 1 = P := by simp [L]
+    obtain ⟨R,J,_,hR⟩ := hw L {1} isCompact_singleton (by simpa only [Set.mem_singleton_iff,
+      forall_eq,hL] using hp)
+    obtain ⟨B,hB⟩ := (entire_iff _).mp he R
+    have ht : Thin (fun _ => 0) := ⟨monotone_const,fun L => ⟨0,fun k => by simp⟩⟩
+    obtain ⟨M,hM⟩ := hR ⟨ht.1,ht.2 J⟩ B 0
+    obtain ⟨k,_,_,hk⟩ := hM 1 rfl
+    rw [hL] at hk
+    exact (hB k).not_gt hk
+  intro he E _ _ _ L K hK hL
+  exact family_windows hpiv ha L hK fun v hv => he _ (hL v hv)
 
 def GapWindows : Prop :=
   ∀ {n : ℕ → ℕ}, Gaps n → ∀ {a : ℕ → ℂ}, EntireSeq a →
@@ -2412,12 +2419,12 @@ noncomputable def hits (n : ℕ → ℕ) (m D R : ℕ) (B : ℝ) (h : ℕ → �
 
 /-- A fixed positive upper density survives every fixed depth and threshold.
     The radius and density are uniform over the compact family. -/
-theorem dense_windows {n : ℕ → ℕ} (hn : Gaps n) (hw : Windows a m)
-    (L : V →ₗ[ℂ] ℂ[X]) {K : Set V} (hK : IsCompact K) (hl : ∀ v ∈ K, L v ≠ 0) :
+theorem family_density {n : ℕ → ℕ} (hn : Gaps n) (hp : Pivot a m) (ha : EntireSeq a)
+    (L : V →ₗ[ℂ] ℂ[X]) {K : Set V} (hK : IsCompact K) (hl : ∀ v ∈ K, ¬ EntireSeq (quotient a m (L v))) :
     ∃ R J : ℕ, 0 < J ∧ ∀ (D : ℕ) (B : ℝ) (v : V), v ∈ K → ∀ C : ℕ,
       ∃ k : ℕ, k+C < J * hits n m D R B (quotient a m (L v)) (k+1) := by
   classical
-  obtain ⟨R,J,hj,hR⟩ := hw L K hK hl
+  obtain ⟨R,J,hj,hR⟩ := family_windows hp ha L hK hl
   refine ⟨R,2*J,by omega,?_⟩
   intro D B v hv C
   by_contra! h
@@ -2441,14 +2448,33 @@ theorem dense_windows {n : ℕ → ℕ} (hn : Gaps n) (hw : Windows a m)
     omega
   obtain ⟨M,hM⟩ := hR hw' B D
   obtain ⟨k,hk,he,hb⟩ := hM v hv
-  have h₁ := ht.1 (Nat.le_succ k)
-  have h₂ := hu (Nat.le_succ k)
+  have h₁ : t k ≤ t (k+1) := ht.1 (Nat.le_succ k)
+  have h₂ : u k ≤ u (k+1) := hu (Nat.le_succ k)
   unfold w at he
   have hg := hgap k (Finset.mem_Icc.mp hk).1 (by omega)
   have stepHit : u (k+1) = u k + 1 := by
     unfold u hits
-    rw [Finset.sum_range_succ,if_pos ⟨hg,hb⟩]
+    rw [Finset.sum_range_succ,ite_eq_left ⟨hg,hb⟩]
   omega
+
+/-- A single nonzero zero suffices for all polynomials missing it.
+    The omitted Fabry support n may be completely unrelated to the input. -/
+theorem root_density {n : ℕ → ℕ} (hn : Gaps n) (hp : Pivot a m)
+    {F : ℂ → ℂ} (hf : ∀ z, HasSum (fun i => a i * z ^ i) (F z))
+    {x : ℂ} (hx : x ≠ 0) (hz : F x = 0)
+    (L : V →ₗ[ℂ] ℂ[X]) {K : Set V} (hK : IsCompact K)
+    (hl : ∀ v ∈ K, (L v).eval x ≠ 0) :
+    ∃ R J : ℕ, 0 < J ∧ ∀ (D : ℕ) (B : ℝ) (v : V), v ∈ K → ∀ C : ℕ,
+      ∃ k : ℕ, k+C < J * hits n m D R B (quotient a m (L v)) (k+1) := by
+  refine family_density hn hp (fun z => (hf z).summable) L hK ?_
+  intro v hv he
+  let q := quotient a m (L v)
+  let H := fun z : ℂ => ∑' i, q i * z^i
+  have hs : ∀ z, HasSum (fun i => q i * z^i) (H z) := fun z => (he z).hasSum
+  have hr : Relation517 a (L v) q := (relation_iff_quotient hp _ _).mpr rfl
+  have hh := zeros_subset (differentiable_of_hasSum hf) (differentiable_of_hasSum hs)
+    (nonzero_sum hf hp.1) ((relation_iff hf hs (L v)).mp hr) x hz
+  exact hl v hv (hh.resolve_left hx)
 
 /-- Just one unit-size spike per depth suffices. The radius cannot depend on depth. -/
 def DeepSpike : Prop :=
@@ -2487,7 +2513,10 @@ theorem main_iff_deepSpike : Main517 ↔ DeepSpike := by
     simpa [norm_mul,norm_pow] using hD k (by omega)
   exact hk.not_ge hlt.le
 #print axioms FabryTransfer.Spine.positive_recovery
-#print axioms FabryTransfer.Spine.dense_windows
+#print axioms FabryTransfer.Spine.family_density
+
+#print axioms FabryTransfer.Spine.root_density
+#print axioms FabryTransfer.Spine.family_windows
 end Spine
 
 #print axioms FabryTransfer.Spine.relation_iff_quotient
