@@ -2159,12 +2159,15 @@ private theorem push_row (hp : Pivot a m) {h : ℕ → ℂ} {P : ℂ[X]}
       rw [norm_mul,show r^(m+k) = r^(m+k-i) * r^i by rw [← pow_add,Nat.sub_add_cancel (by omega)]]
       exact le_of_eq (by ring)
 
+def Budget (L : ℕ) (t : ℕ → ℕ) : Prop :=
+  Monotone t ∧ ∃ C : ℕ, ∀ k, L * t (k+1) ≤ k+C
+
 open Charge in
-theorem sparse_recovery (hp : Pivot a m) (ha : EntireSeq a) (P : ℂ[X])
-    {t : ℕ → ℕ} (ht : Thin t) {R : ℕ} (hR : 0 < R)
-    (hg : ∃ B : ℝ, ∀ k, t k = t (k+1) → weight (quotient a m P) (2*R) k ≤ B) :
-    ∃ B : ℝ, ∀ k, weight (quotient a m P) R k ≤ B := by
-  let h := quotient a m P
+theorem positive_recovery (hp : Pivot a m) (ha : EntireSeq a)
+    {R : ℕ} (hR : 0 < R) :
+    ∃ L : ℕ, 0 < L ∧ ∀ (P : ℂ[X]) {t : ℕ → ℕ}, Budget L t →
+      (∃ B : ℝ, ∀ k, t k = t (k+1) → weight (quotient a m P) (2*R) k ≤ B) →
+      ∃ B : ℝ, ∀ k, weight (quotient a m P) R k ≤ B := by
   let r : ℝ := 2*R
   have hr : 0 < r := by unfold r; positivity
   have hs : Summable (weight a r) := by
@@ -2174,6 +2177,18 @@ theorem sparse_recovery (hp : Pivot a m) (ha : EntireSeq a) (P : ℂ[X])
   let A := ∑' i, weight a r i
   have hA : ∀ k, ∑ i ∈ range k, weight a r i ≤ A :=
     fun k => hs.sum_le_tsum _ (fun i _ => by unfold weight; positivity)
+  let K := max 1 ((1+A) / weight a r m)
+  have hk : 1 ≤ K := le_max_left _ _
+  have hw : 0 < weight a r m := mul_pos (norm_pos_iff.mpr hp.1) (pow_pos hr _)
+  have hk' : 1+A ≤ K * weight a r m := (div_le_iff₀ hw).mp (le_max_right _ _)
+  obtain ⟨L,hL⟩ := pow_unbounded_of_one_lt K (by norm_num : (1 : ℝ) < 2)
+  have hl : 0 < L := by
+    by_contra! h
+    rw [show L = 0 by omega,pow_zero] at hL
+    exact hk.not_gt hL
+  refine ⟨L,hl,?_⟩
+  intro P t ht hg
+  let h := quotient a m P
   obtain ⟨B,hB⟩ := (entire_iff _).mp (rhs_entire ha P) (2*R)
   obtain ⟨D,hD⟩ := hg
   let E := max 1 (max B D)
@@ -2181,10 +2196,6 @@ theorem sparse_recovery (hp : Pivot a m) (ha : EntireSeq a) (P : ℂ[X])
   have he0 : 0 < E := by linarith
   have hb : B ≤ E := le_max_of_le_right (le_max_left _ _)
   have hd : D ≤ E := le_max_of_le_right (le_max_right _ _)
-  let K := max 1 ((1+A) / weight a r m)
-  have hk : 1 ≤ K := le_max_left _ _
-  have hw : 0 < weight a r m := mul_pos (norm_pos_iff.mpr hp.1) (pow_pos hr _)
-  have hk' : 1+A ≤ K * weight a r m := (div_le_iff₀ hw).mp (le_max_right _ _)
   have bound : ∀ k, weight h r k ≤ E * K ^ t (k+1) := by
     intro k
     induction k using Nat.strong_induction_on with
@@ -2209,8 +2220,7 @@ theorem sparse_recovery (hp : Pivot a m) (ha : EntireSeq a) (P : ℂ[X])
         _ = (1+A)*U := by ring
         _ ≤ K * weight a r m * U := mul_le_mul_of_nonneg_right hk' hu
         _ = weight a r m * (E * K ^ t k * K) := by unfold U; ring
-  obtain ⟨L,hL⟩ := pow_unbounded_of_one_lt K (by norm_num : (1 : ℝ) < 2)
-  obtain ⟨C,hC⟩ := ht.2 L
+  obtain ⟨C,hC⟩ := ht.2
   refine ⟨E * 2^C,fun k => ?_⟩
   have ht' : K ^ t (k+1) ≤ (2 : ℝ)^k * 2^C := by
     rw [← pow_add]
@@ -2223,10 +2233,18 @@ theorem sparse_recovery (hp : Pivot a m) (ha : EntireSeq a) (P : ℂ[X])
     _ ≤ E * (2^k * 2^C) := mul_le_mul_of_nonneg_left ht' he0.le
     _ = _ := by ring
 
+open Charge in
+theorem sparse_recovery (hp : Pivot a m) (ha : EntireSeq a) (P : ℂ[X])
+    {t : ℕ → ℕ} (ht : Thin t) {R : ℕ} (hR : 0 < R)
+    (hg : ∃ B : ℝ, ∀ k, t k = t (k+1) → weight (quotient a m P) (2*R) k ≤ B) :
+    ∃ B : ℝ, ∀ k, weight (quotient a m P) R k ≤ B := by
+  obtain ⟨L,_,hl⟩ := positive_recovery hp ha hR
+  exact hl P ⟨ht.1,ht.2 L⟩ hg
+
 def Windows (a : ℕ → ℂ) (m : ℕ) : Prop :=
   ∀ {E : Type} [NormedAddCommGroup E] [NormedSpace ℂ E] [FiniteDimensional ℂ E]
     (L : E →ₗ[ℂ] ℂ[X]) (K : Set E), IsCompact K → (∀ v ∈ K, L v ≠ 0) →
-    ∃ R : ℕ, ∀ {t : ℕ → ℕ}, Thin t → ∀ (B : ℝ) (N : ℕ), ∃ M : ℕ, ∀ v ∈ K,
+    ∃ R J : ℕ, 0 < J ∧ ∀ {t : ℕ → ℕ}, Budget J t → ∀ (B : ℝ) (N : ℕ), ∃ M : ℕ, ∀ v ∈ K,
       ∃ k ∈ Finset.Icc N M, t k = t (k+1) ∧ B < ‖quotient a m (L v) k‖ * (R : ℝ)^k
 
 theorem windows_iff (hpiv : Pivot a m) (ha : EntireSeq a) :
@@ -2235,18 +2253,19 @@ theorem windows_iff (hpiv : Pivot a m) (ha : EntireSeq a) :
   · intro hw P hp he
     let L : ℂ →ₗ[ℂ] ℂ[X] := LinearMap.toSpanSingleton ℂ ℂ[X] P
     have hL : L 1 = P := by simp [L]
-    obtain ⟨R,hR⟩ := hw L {1} isCompact_singleton (by simpa only [Set.mem_singleton_iff,
+    obtain ⟨R,J,_,hR⟩ := hw L {1} isCompact_singleton (by simpa only [Set.mem_singleton_iff,
       forall_eq,hL] using hp)
     obtain ⟨B,hB⟩ := (entire_iff _).mp he R
     have ht : Thin (fun _ => 0) := ⟨monotone_const,fun L => ⟨0,fun k => by simp⟩⟩
-    obtain ⟨M,hM⟩ := hR ht B 0
+    obtain ⟨M,hM⟩ := hR ⟨ht.1,ht.2 J⟩ B 0
     obtain ⟨k,_,_,hk⟩ := hM 1 rfl
     rw [hL] at hk
     exact (hB k).not_gt hk
   intro he E _ _ _ L K hK hL
   obtain ⟨r,hr⟩ := common_radius a m L
   let R := 2*(r+1)
-  refine ⟨R,?_⟩
+  obtain ⟨J,hj,hrec⟩ := positive_recovery hpiv ha (Nat.succ_pos r)
+  refine ⟨R,J,hj,?_⟩
   intro t ht B N
   let w := fun k (v : E) => ‖quotient a m (L v) k‖ * (R : ℝ)^k
   let O := fun k => {v : E | (N ≤ k ∧ t k = t (k+1)) ∧ B < w k v}
@@ -2264,7 +2283,7 @@ theorem windows_iff (hpiv : Pivot a m) (ha : EntireSeq a) :
     apply he _ (hL v hv)
     apply (hr v).mp
     apply down L (Nat.le_succ r)
-    apply sparse_recovery hpiv ha (L v) ht (Nat.succ_pos r)
+    apply hrec (L v) ht
     obtain ⟨C,hC⟩ := ((Finset.range N).finite_toSet.image (fun k => w k v)).bddAbove
     refine ⟨max B C,fun k heq => ?_⟩
     have hw : Charge.weight (quotient a m (L v)) (2 * ((r+1 : ℕ) : ℝ)) k = w k v := by
@@ -2374,15 +2393,62 @@ theorem deep_windows {n : ℕ → ℕ} (hn : Gaps n) (hw : Windows a m)
     ∃ R : ℕ, ∀ (D N : ℕ) (B : ℝ), ∃ M : ℕ, ∀ v ∈ K,
       ∃ k ∈ Finset.Icc N M, (∀ i, n i + D < m+k ∨ m+k+D < n i) ∧
         B < ‖quotient a m (L v) k‖ * (R : ℝ)^k := by
-  obtain ⟨R,hR⟩ := hw L K hK hl
+  obtain ⟨R,J,_,hR⟩ := hw L K hK hl
   refine ⟨R,fun D N B => ?_⟩
   obtain ⟨t,ht,hgap⟩ := mask hn m D
-  obtain ⟨M,hM⟩ := hR ht B (max N D)
+  obtain ⟨M,hM⟩ := hR ⟨ht.1,ht.2 J⟩ B (max N D)
   refine ⟨M,fun v hv => ?_⟩
   obtain ⟨k,hk,he,hb⟩ := hM v hv
   obtain ⟨hk₁,hk₂⟩ := Finset.mem_Icc.mp hk
   exact ⟨k,Finset.mem_Icc.mpr ⟨by omega,hk₂⟩,hgap k (by omega) he,hb⟩
 
+
+
+/-- Count only spikes outside the prescribed support neighbourhood. -/
+noncomputable def hits (n : ℕ → ℕ) (m D R : ℕ) (B : ℝ) (h : ℕ → ℂ) (N : ℕ) : ℕ := by
+  classical
+  exact ∑ k ∈ range N, if (∀ i, n i + D < m+k ∨ m+k+D < n i) ∧
+    B < ‖h k‖ * (R : ℝ)^k then 1 else 0
+
+/-- A fixed positive upper density survives every fixed depth and threshold.
+    The radius and density are uniform over the compact family. -/
+theorem dense_windows {n : ℕ → ℕ} (hn : Gaps n) (hw : Windows a m)
+    (L : V →ₗ[ℂ] ℂ[X]) {K : Set V} (hK : IsCompact K) (hl : ∀ v ∈ K, L v ≠ 0) :
+    ∃ R J : ℕ, 0 < J ∧ ∀ (D : ℕ) (B : ℝ) (v : V), v ∈ K → ∀ C : ℕ,
+      ∃ k : ℕ, k+C < J * hits n m D R B (quotient a m (L v)) (k+1) := by
+  classical
+  obtain ⟨R,J,hj,hR⟩ := hw L K hK hl
+  refine ⟨R,2*J,by omega,?_⟩
+  intro D B v hv C
+  by_contra! h
+  obtain ⟨t,ht,hgap⟩ := mask hn m D
+  let u := hits n m D R B (quotient a m (L v))
+  have hu : Monotone u := by
+    apply monotone_nat_of_le_succ
+    intro k
+    unfold u hits
+    rw [Finset.sum_range_succ]
+    exact Nat.le_add_right _ _
+  let w := fun k => t k + u k
+  have hw' : Budget J w := by
+    obtain ⟨A,hA⟩ := ht.2 (2*J)
+    refine ⟨fun i j hij => Nat.add_le_add (ht.1 hij) (hu hij),A+C,fun k => ?_⟩
+    have h₁ := hA k
+    have h₂ : 2*J*u (k+1) ≤ k+C := h k
+    rw [Nat.mul_assoc] at h₁ h₂
+    unfold w
+    rw [Nat.mul_add]
+    omega
+  obtain ⟨M,hM⟩ := hR hw' B D
+  obtain ⟨k,hk,he,hb⟩ := hM v hv
+  have h₁ := ht.1 (Nat.le_succ k)
+  have h₂ := hu (Nat.le_succ k)
+  unfold w at he
+  have hg := hgap k (Finset.mem_Icc.mp hk).1 (by omega)
+  have stepHit : u (k+1) = u k + 1 := by
+    unfold u hits
+    rw [Finset.sum_range_succ,if_pos ⟨hg,hb⟩]
+  omega
 
 /-- Just one unit-size spike per depth suffices. The radius cannot depend on depth. -/
 def DeepSpike : Prop :=
@@ -2420,6 +2486,8 @@ theorem main_iff_deepSpike : Main517 ↔ DeepSpike := by
   have hlt : ‖quotient b (n 0) P k‖ * (R : ℝ)^k < 1 := by
     simpa [norm_mul,norm_pow] using hD k (by omega)
   exact hk.not_ge hlt.le
+#print axioms FabryTransfer.Spine.positive_recovery
+#print axioms FabryTransfer.Spine.dense_windows
 end Spine
 
 #print axioms FabryTransfer.Spine.relation_iff_quotient
