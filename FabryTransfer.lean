@@ -1734,7 +1734,7 @@ private theorem factorial_tail (a : ℕ → ℂ) (ha : ∀ i, a i ≠ 0 → a i 
   have hh : (B.factorial : ℝ) * d.factorial ≤ (B+d).factorial := by
     exact_mod_cast Nat.le_of_dvd (Nat.factorial_pos _) (Nat.factorial_mul_factorial_dvd_factorial_add B d)
   rw [shifted,ha _ hz,ha _ hB,comparison]
-  simp only [facInv,norm_div,norm_mul,norm_inv,Complex.norm_natCast,div_inv_eq_mul]
+  simp only [facInv,norm_mul,norm_inv,Complex.norm_natCast,div_inv_eq_mul]
   have hp : (0 : ℝ) < d.factorial := by exact_mod_cast Nat.factorial_pos d
   have hq : (0 : ℝ) < (B+d).factorial := by exact_mod_cast Nat.factorial_pos (B+d)
   rw [mul_assoc,mul_comm _ (d : ℝ)]
@@ -1784,9 +1784,169 @@ theorem factorial_countermodel :
   intro z
   refine Summable.of_norm_bounded (facInv_entire z).norm ?_
   intro i
-  by_cases hi : i ∈ Set.range n <;> simp [a,hi]
+  by_cases hi : i ∈ Set.range n
+  · simp only [a,ite_eq_left hi,le_refl]
+  · rw [show a i = 0 from ite_eq_right hi,zero_mul,norm_zero]
+    exact norm_nonneg _
+
+
+/-! ## A single entire multiplier passing all widths -/
+
+def OneClass (a : ℕ → ℂ) : Prop := a 0 = 1 ∧ ∀ i, a i ≠ 0 → i = 0 ∨ i % 5 = 1
+
+noncomputable def tailSeq (a : ℕ → ℂ) (i : ℕ) : ℂ := if i = 0 then 0 else a i
+
+noncomputable def surrogate (a : ℕ → ℂ) (j : ℕ) : ℂ :=
+  comparison a j - Conv (tailSeq a) (comparison a) j
+
+private theorem conv_entire {b : ℕ → ℂ} (ha : EntireSeq a) (hb : EntireSeq b) :
+    EntireSeq (Conv a b) :=
+  fun z => (cauchy517 (a := a) (b := b) (z := z) (ha z).hasSum (hb z).hasSum).summable
+
+theorem surrogate_entire (ha : EntireSeq a) : EntireSeq (surrogate a) := by
+  have hu : EntireSeq (tailSeq a) := by
+    intro z
+    have hh : Summable (fun i : ℕ => if i = 0 then a 0 else (0 : ℂ)) :=
+      (hasSum_ite_eq 0 (a 0)).summable
+    convert (ha z).sub hh using 1
+    funext i
+    by_cases hi : i = 0 <;> simp [tailSeq,hi]
+  have hc := comparison_entire ha
+  intro z
+  simpa only [surrogate,sub_mul] using (hc z).sub (conv_entire hu hc z)
+
+private theorem tail_mod (hc : OneClass a) (i : ℕ) (hi : tailSeq a i ≠ 0) : i % 5 = 1 := by
+  by_cases hz : i = 0
+  · simp [tailSeq,hz] at hi
+  exact (hc.2 i (by simpa [tailSeq,hz] using hi)).resolve_left hz
+
+private theorem square_mod (hc : OneClass a) (m : ℕ)
+    (he : Conv (tailSeq a) (comparison a) m ≠ 0) : m % 5 = 2 := by
+  obtain ⟨i,hi,hne⟩ := Finset.exists_ne_zero_of_sum_ne_zero he
+  have him := Finset.mem_range.mp hi
+  have ht := tail_mod hc i (left_ne_zero_of_mul hne)
+  have hu : a (m-i) * ((m-i : ℕ) : ℂ) ≠ 0 := right_ne_zero_of_mul hne
+  have hv := hc.2 _ (left_ne_zero_of_mul hu)
+  have hw : m-i ≠ 0 := by intro h; simp [h] at hu
+  omega
+
+theorem exact_residual (hc : OneClass a) (m : ℕ) :
+    Conv a (surrogate a) m = comparison a m -
+      Conv (tailSeq a) (Conv (tailSeq a) (comparison a)) m := by
+  have hsplit : ∀ i, a i = (if i = 0 then 1 else 0) + tailSeq a i := by
+    intro i
+    by_cases hi : i = 0 <;> simp [hi,tailSeq,hc.1]
+  have hv : Conv a (surrogate a) m = surrogate a m + Conv (tailSeq a) (surrogate a) m := by
+    unfold Conv
+    conv_lhs => enter [2,i]; rw [hsplit i,add_mul]
+    rw [Finset.sum_add_distrib,Finset.sum_eq_single_of_mem 0
+      (Finset.mem_range.mpr (by omega : 0 < m+1))]
+    · simp
+    intro i _ hi
+    simp [hi]
+  rw [hv]
+  simp only [surrogate,Conv,mul_sub,Finset.sum_sub_distrib]
+  ring
+
+theorem missed_row (hc : OneClass a) {m : ℕ} (hm : m % 5 ≠ 3) :
+    Conv a (surrogate a) m = comparison a m := by
+  rw [exact_residual hc,sub_eq_self]
+  refine Finset.sum_eq_zero fun i hi => ?_
+  have him := Finset.mem_range.mp hi
+  by_contra hne
+  have hw := tail_mod hc i (left_ne_zero_of_mul hne)
+  have hv := square_mod hc (m-i) (right_ne_zero_of_mul hne)
+  omega
+
+theorem fails_at_three (hc : OneClass a) (h1 : a 1 ≠ 0) :
+    ¬ Relation517 a 1 (surrogate a) := by
+  intro hr
+  have he := hr 3
+  rw [exact_residual hc] at he
+  have h2 : a 2 = 0 := by
+    by_contra hh
+    have := hc.2 2 hh
+    omega
+  have h3 : a 3 = 0 := by
+    by_contra hh
+    have := hc.2 3 hh
+    omega
+  norm_num [Conv,Finset.sum_range_succ,tailSeq,comparison,h2,h3,h1] at he
+
+private theorem surrogate_short (hn : StrictMono n)
+    (ha : ∀ j, a j ≠ 0 ↔ j ∈ Set.range n) (hc : OneClass a)
+    (hG : 0 < G) (hm : Cut n 0 G M) (hk : Cut n 0 G N) :
+    (∑ i ∈ nearPart G M, ∑ j ∈ Finset.range (N+1), term a (surrogate a) 0 M N i j)
+      = a M * a N * (N : ℂ) := by
+  obtain ⟨k,rfl,hk⟩ := hk
+  obtain ⟨l,rfl,hl⟩ := hm
+  have hnz := hc.2 (n k) ((ha _).mpr ⟨k,rfl⟩)
+  have hmz := hc.2 (n l) ((ha _).mpr ⟨l,rfl⟩)
+  have hole : ∀ j, n k < j → j < n k + G → a j = 0 := by
+    intro j hj hj'
+    by_contra hh
+    obtain ⟨p,rfl⟩ := (ha _).mp hh
+    have hp := hn.lt_iff_lt.mp hj
+    have := hn.monotone (show k+1 ≤ p by omega)
+    omega
+  have row : ∀ i ∈ nearPart G (n l),
+      (∑ j ∈ Finset.range (n k+1), term a (surrogate a) 0 (n l) (n k) i j) =
+      a i * comparison a (n k+(n l-i)) := by
+    intro i hi
+    obtain ⟨hi₁,hi₂⟩ := near_mem hi
+    by_cases hz : a i = 0
+    · simp [term,hz]
+    have hiz := hc.2 i hz
+    rw [← missed_row hc (show (n k+(n l-i)) % 5 ≠ 3 by omega)]
+    unfold Conv
+    rw [Finset.mul_sum]
+    refine Eq.trans ?_ (Finset.sum_subset (Finset.range_mono
+      (show n k+1 ≤ n k+(n l-i)+1 by omega)) ?_)
+    · refine Finset.sum_congr rfl fun j hj => ?_
+      have := Finset.mem_range.mp hj
+      unfold term
+      rw [show 0 + ((n l-i)+(n k-j)) = n k+(n l-i)-j by omega,mul_assoc]
+    intro j hj hj'
+    simp only [Finset.mem_range] at hj hj'
+    rw [hole j (by omega) (by omega),zero_mul,mul_zero]
+  rw [Finset.sum_congr rfl row, Finset.sum_eq_single_of_mem (n l)
+    (show n l ∈ nearPart G (n l) by simp [nearPart,hG])]
+  · simp [comparison,mul_assoc]
+  intro i hi hne
+  obtain ⟨hi₁,hi₂⟩ := near_mem hi
+  unfold comparison
+  rw [hole _ (by omega) (by omega),zero_mul,mul_zero]
+
+/-- The same entire comparison satisfies every reflected pair at every width. -/
+theorem all_widths (hn : StrictMono n)
+    (ha : ∀ j, a j ≠ 0 ↔ j ∈ Set.range n) (hc : OneClass a)
+    (hG : 0 < G) (hm : Cut n 0 G M) (hk : Cut n 0 G N) :
+    strip a (surrogate a) 0 G M N - strip a (surrogate a) 0 G N M =
+      a M * a N * ((N : ℂ) - M) := by
+  let corner := fun X Y => ∑ i ∈ nearPart G X, ∑ j ∈ nearPart G Y,
+    term a (surrogate a) 0 X Y i j
+  have splitRow : ∀ X Y, Cut n 0 G X → Cut n 0 G Y →
+      corner X Y + strip a (surrogate a) 0 G X Y = a X * a Y * (Y : ℂ) := by
+    intro X Y hx hy
+    rw [← surrogate_short hn ha hc hG hx hy]
+    unfold corner strip
+    rw [← Finset.sum_add_distrib]
+    refine Finset.sum_congr rfl fun i _ => ?_
+    exact Finset.sum_filter_add_sum_filter_not (Finset.range (Y+1))
+      (fun j => Y-j < G) _
+  have symm : corner M N = corner N M := by
+    unfold corner
+    rw [Finset.sum_comm]
+    refine Finset.sum_congr rfl fun j _ => Finset.sum_congr rfl fun i _ => ?_
+    unfold term
+    rw [Nat.add_comm (M-i) (N-j),mul_comm (a i) (a j)]
+  linear_combination splitRow M N hm hk - splitRow N M hk hm - symm
 
 end Charge
+#print axioms FabryTransfer.Charge.surrogate_entire
+#print axioms FabryTransfer.Charge.exact_residual
+#print axioms FabryTransfer.Charge.fails_at_three
+#print axioms FabryTransfer.Charge.all_widths
 #print axioms FabryTransfer.Charge.factorial_countermodel
 #print axioms FabryTransfer.Charge.infinite_zeros_of_signed_tests
 #print axioms FabryTransfer.Charge.shifted_strip

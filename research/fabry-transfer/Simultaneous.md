@@ -44,3 +44,13 @@ For $P=1$ this gives $T(M,N)=a_M a_N(N-B)$ simultaneously for every eligible pai
 The Lean theorem `fixed_width_obstruction` rules out the signed tests under a uniform tail estimate for these comparison sequences. The Lean theorem `factorial_countermodel` instantiates this with $a_j=1/j!$ on the support and zero elsewhere. Then $|h^{(G)}_d|R^d\le dR^d/d!$ uniformly in $B$, which tends to zero. This example is already in the classical Fejér case. It refutes the universal test strategy only.
 
 A genuine solution of the coefficient recurrence must use the **same** $h$ at all widths, and must satisfy all the original rows. The constructed sequences can vary with $G$.
+
+## Even a common multiplier can pass all reflected pairs
+
+Take $A=1+U$, where every occupied degree of $U$ is $1\bmod 5$ and the linear coefficient is nonzero. No gap growth assumption is needed. Write $\theta=z\,d/dz$. The single entire comparison
+$$H=(1-U)\theta A$$
+has exact residual
+$$AH-\theta A=-U^2\theta A.$$
+It fails the recurrence at degree three, where the residual is the negative cube of the linear coefficient. Yet it passes every strip difference for $P=1$, simultaneously at every width. Indeed, the rows exposed by a pair of cuts have degree $M+N-i$ for occupied degrees $M,N,i$. Their residues lie in $\{0,1,2,4\}$ modulo five. The residual lies entirely in residue three.
+
+Thus allowing the width to vary cannot by itself restore the omitted equations. Any extension must constrain the omitted degrees as well. This is a counterexample to sufficiency of the reflected identities, not to Erdős 517.
