@@ -2821,6 +2821,136 @@ end Balance
 #print axioms FabryTransfer.Balance.tilt_of_ratios
 #print axioms FabryTransfer.Balance.escape_ratio
 #print axioms FabryTransfer.Balance.factorial_obstruction
+
+namespace Crossing
+
+/-- After a positive starting value, zeros may be assigned either sign. -/
+def Turns (N : ℕ) (f : ℕ → ℝ) (x : ℕ) : ℕ → Prop
+  | 0 => True
+  | k+1 => ∃ y, x < y ∧ y < N ∧ f y ≤ 0 ∧ Turns N (-f) y k
+
+variable {f g b : ℕ → ℝ} {x y m k N : ℕ}
+
+private theorem drop_strict (hb : ∀ j ≥ m, 0 < b j)
+    (he : ∀ j, g (j+1) = b j * f (j+1) - f j)
+    (hm : m ≤ x) (hx : 0 < f x) (hy : f y ≤ 0) (hxy : x < y) :
+    ∃ z, x < z ∧ z ≤ y ∧ g z < 0 := by
+  by_contra! h
+  apply hy.not_gt
+  suffices ∀ j, x ≤ j → j ≤ y → 0 < f j from this y hxy.le le_rfl
+  intro j hj
+  induction j, hj using Nat.le_induction with
+  | base => exact fun _ => hx
+  | succ j hj ih =>
+    intro hle
+    have hg := h (j+1) (by omega) hle
+    rw [he] at hg
+    exact pos_of_mul_pos_right (by linarith [ih (by omega)] : 0 < b j * f (j+1))
+      (hb j (by omega)).le
+
+private theorem drop_weak (hb : ∀ j ≥ m, 0 < b j)
+    (he : ∀ j, g (j+1) = b j * f (j+1) - f j)
+    (hm : m ≤ x) (hx : 0 ≤ f x) (hy : f y ≤ 0) (hxy : x < y) :
+    ∃ z, x < z ∧ z ≤ y ∧ g z ≤ 0 := by
+  by_contra! h
+  apply hy.not_gt
+  suffices ∀ j, x+1 ≤ j → j ≤ y → 0 < f j from this y hxy le_rfl
+  intro j hj
+  induction j, hj using Nat.le_induction with
+  | base =>
+    intro hle
+    have hg := h (x+1) (by omega) hle
+    rw [he] at hg
+    exact pos_of_mul_pos_right (by linarith : 0 < b x * f (x+1)) (hb x hm).le
+  | succ j hj ih =>
+    intro hle
+    have hg := h (j+1) (by omega) hle
+    rw [he] at hg
+    exact pos_of_mul_pos_right (by linarith [ih (by omega)] : 0 < b j * f (j+1))
+      (hb j (by omega)).le
+
+private theorem transfer_turns (hb : ∀ j ≥ m, 0 < b j)
+    (he : ∀ j, g (j+1) = b j * f (j+1) - f j)
+    (hm : m ≤ x) (hx : 0 ≤ f x) (ht : Turns N f x k) {p : ℕ} (hp : p ≤ x) :
+    Turns N g p k := by
+  induction k generalizing f g x p with
+  | zero => simp [Turns]
+  | succ k ih =>
+    obtain ⟨y,hxy,hy,hfy,ht⟩ := (show ∃ y, x < y ∧ y < N ∧ f y ≤ 0 ∧ Turns N (-f) y k by
+      rwa [Turns] at ht)
+    obtain ⟨z,hz,hzy,hgz⟩ := drop_weak hb he hm hx hfy hxy
+    rw [Turns]
+    refine ⟨z,by omega,by omega,hgz,ih (f := -f) (g := -g) ?_ (by omega : m ≤ y)
+      (by simpa using hfy) ht hzy⟩
+    intro j
+    simp only [Pi.neg_apply,he]
+    ring
+
+/-- A triangular family with ordered real nodes. Row elimination
+annihilates the first column and rescales every other column. -/
+def Ladder (u : ℕ → ℝ) (v : ℕ → ℕ → ℝ) : Prop :=
+  StrictMono u ∧ (∀ i j, j < i → v i j = 0) ∧
+    ∀ i j, v i j = (u (j+1) - u i) * v i (j+1)
+
+theorem turn_bound {u : ℕ → ℝ} {v : ℕ → ℕ → ℝ} (hv : Ladder u v) (S : Finset ℕ)
+    (hx : 0 < ∑ i ∈ S, v i x) (ht : Turns N (fun j => ∑ i ∈ S, v i j) x k) :
+    k < S.card := by
+  induction k generalizing S v x with
+  | zero =>
+    by_contra! h
+    rw [Finset.card_eq_zero.mp (by omega : S.card = 0),Finset.sum_empty] at hx
+    exact lt_irrefl _ hx
+  | succ k ih =>
+    obtain ⟨i,hi,hi'⟩ := Finset.exists_ne_zero_of_sum_ne_zero hx.ne'
+    have hn : S.Nonempty := ⟨i,hi⟩
+    let q := S.min' hn
+    have hq : q ∈ S := S.min'_mem hn
+    have hqx : q ≤ x := (S.min'_le _ hi).trans (le_of_not_gt fun h => hi' (hv.2.1 i x h))
+    let w := fun i j => (u q - u i) * v i j
+    have hw : Ladder u w := by
+      refine ⟨hv.1,fun l j hj => by simp [w,hv.2.1 l j hj],?_⟩
+      intro l j
+      unfold w
+      rw [hv.2.2 l j]
+      ring
+    let b := fun j => u (j+1) - u q
+    have hb : ∀ j ≥ q, 0 < b j := fun j hj => sub_pos.mpr (hv.1 (by omega))
+    let f := fun j => ∑ l ∈ S, v l j
+    let g := fun j => ∑ l ∈ S.erase q, w l j
+    have he : ∀ j, g (j+1) = b j * f (j+1) - f j := by
+      intro j
+      have hz := Finset.sum_erase_add S (fun l => w l (j+1)) hq
+      rw [show w q (j+1) = 0 by simp [w],add_zero] at hz
+      unfold g f
+      rw [hz,Finset.mul_sum,← Finset.sum_sub_distrib]
+      refine Finset.sum_congr rfl fun l _ => ?_
+      unfold w b
+      rw [hv.2.2 l j]
+      ring
+    rw [Turns] at ht
+    obtain ⟨y,hxy,_,hfy,ht⟩ := ht
+    obtain ⟨z,_,hzy,hgz⟩ := drop_strict hb he hqx hx hfy hxy
+    have hh := transfer_turns (f := -f) (g := -g) hb (by
+      intro j
+      simp only [Pi.neg_apply,he]
+      ring) (by omega : q ≤ y) (by simpa [f] using hfy) ht hzy
+    have hw' : Ladder u (fun i j => -w i j) := by
+      refine ⟨hw.1,fun i j hj => by simp [hw.2.1 i j hj],?_⟩
+      intro l j
+      rw [hw.2.2 l j,mul_neg]
+    have hk := ih hw' (S.erase q) (x := z) (by
+      rw [Finset.sum_neg_distrib]
+      exact neg_pos.mpr hgz) (by
+      have heq : -g = (fun j => ∑ l ∈ S.erase q, -w l j) := by
+        funext j
+        simp only [Pi.neg_apply,g,Finset.sum_neg_distrib]
+      rwa [← heq])
+    rw [Finset.card_erase_of_mem hq] at hk
+    omega
+
+end Crossing
+
+#print axioms FabryTransfer.Crossing.turn_bound
 end FabryTransfer
 #print axioms FabryTransfer.Charge.strip_identity
 #print axioms FabryTransfer.Charge.unique_charge
