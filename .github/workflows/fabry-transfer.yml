@@ -22,12 +22,13 @@ jobs:
       - name: Check and replay
         run: |
           set -eo pipefail
+          lake build Erdos517.Factor
           lake env lean -DwarningAsError=true -o FabryTransfer.olean FabryTransfer.lean | tee audit
           python3 - <<'PY'
           import re
           from pathlib import Path
           out = Path("audit").read_text()
-          for name in ["no_polynomial_rhs", "operator_fabry", "operator_rational", "output_gaps", "transfer",
+          for name in ["main_iff_noRelation", "finite_zeros_iff_relation", "no_polynomial_rhs", "operator_fabry", "operator_rational", "output_gaps", "transfer",
                        "rational_target", "dilation"]:
               m = re.search(r"'FabryTransfer\." + name + r"' depends on axioms: \[([^\]]*)\]", out)
               assert m and set(m[1].split(", ")) <= {"propext", "Classical.choice", "Quot.sound"}, name

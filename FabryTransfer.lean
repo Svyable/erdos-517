@@ -1,5 +1,6 @@
 module
 public import Mathlib
+public import Erdos517.Factor
 
 /-! # Fabry series with cancellations
 The main input has the quantifiers of Formal Conjectures 517.
@@ -515,7 +516,179 @@ theorem no_polynomial_rhs {n : ℕ → ℕ} (hn : Gaps n)
   apply hc 0
   simpa only [hm.1.injective.extend_apply, Pi.zero_apply] using congrFun hu (m 0)
 
+/-! ## Exact recurrence for a finite zero set -/
+
+def Conv (a h : ℕ → ℂ) (j : ℕ) : ℂ :=
+  ∑ i ∈ range (j+1), a i * h (j-i)
+
+def EntireSeq (a : ℕ → ℂ) : Prop :=
+  ∀ z : ℂ, Summable (fun j => a j * z ^ j)
+
+def Relation517 (a : ℕ → ℂ) (P : ℂ[X]) (h : ℕ → ℂ) : Prop :=
+  ∀ j, Conv (fun i => a i * i) P.coeff j = Conv a h j
+
+def NoRelation : Prop :=
+  ∀ {n : ℕ → ℕ}, Gaps n → ∀ {a : ℕ → ℂ}, EntireSeq a →
+    (∀ j, a j ≠ 0 ↔ j ∈ Set.range n) →
+    ∀ {P : ℂ[X]}, P ≠ 0 → ∀ {h}, EntireSeq h → ¬ Relation517 a P h
+
+private theorem cauchy517 {a b : ℕ → ℂ} {z u v : ℂ}
+    (ha : HasSum (fun i => a i * z ^ i) u) (hb : HasSum (fun i => b i * z ^ i) v) :
+    HasSum (fun j => Conv a b j * z ^ j) (u*v) := by
+  have ht := hasSum_sum_range_mul_of_summable_norm ha.summable.norm hb.summable.norm
+  rw [ha.tsum_eq, hb.tsum_eq] at ht
+  convert ht using 1
+  funext j
+  rw [Conv, Finset.sum_mul]
+  refine Finset.sum_congr rfl fun i hi => ?_
+  have he := Nat.add_sub_of_le (Nat.le_of_lt_succ (Finset.mem_range.mp hi))
+  rw [show z^j = z^i * z^(j-i) by rw [← pow_add, he]]
+  ring
+
+private theorem relation_iff {a h : ℕ → ℂ} {F H : ℂ → ℂ}
+    (ha : ∀ z, HasSum (fun i => a i * z ^ i) (F z))
+    (hh : ∀ z, HasSum (fun i => h i * z ^ i) (H z)) (P : ℂ[X]) :
+    Relation517 a P h ↔ ∀ z, theta F z * P.eval z = F z * H z := by
+  have hp : ∀ z, HasSum (fun i => P.coeff i * z ^ i) (P.eval z) := by
+    intro z
+    rw [Polynomial.eval_eq_sum_range]
+    apply hasSum_sum_of_ne_finset_zero
+    intro i hi
+    rw [coeff_eq_zero_of_natDegree_lt (show P.natDegree < i by
+      simp only [Finset.mem_range] at hi; omega), zero_mul]
+  have hl := fun z => cauchy517 (a := fun i => a i * i) (euler_step ha z) (hp z)
+  have hr := fun z => cauchy517 (ha z) (hh z)
+  constructor
+  · intro e z
+    have h₁ := hl z
+    simp only [show Conv (fun i => a i * i) P.coeff = Conv a h from funext e] at h₁
+    exact h₁.unique (hr z)
+  intro e
+  have hu := eq_zero_of_hasSum_zero
+    (d := fun j => Conv (fun i => a i * i) P.coeff j - Conv a h j) fun z => by
+      simpa only [sub_mul, ← theta, e z, sub_self] using (hl z).sub (hr z)
+  exact fun j => sub_eq_zero.mp (congrFun hu j)
+
+private theorem factor_relation {F : ℂ → ℂ} (hd : Differentiable ℂ F)
+    (hne : ∃ z, F z ≠ 0) (hfin : {z | F z = 0}.Finite) :
+    ∃ (P : ℂ[X]) (H : ℂ → ℂ), P ≠ 0 ∧ Differentiable ℂ H ∧
+      ∀ z, theta F z * P.eval z = F z * H z := by
+  obtain ⟨P,q,hq,_,he⟩ := Erdos517.Polya.exists_poly_mul_exp hd hne hfin
+  have hP : P ≠ 0 := by
+    obtain ⟨z,hz⟩ := hne
+    intro hh
+    rw [he,hh,eval_zero,zero_mul] at hz
+    exact hz rfl
+  refine ⟨P, fun z => z * ((derivative P).eval z + P.eval z * deriv q z), hP,
+    differentiable_id.mul ((derivative P).differentiable.add (P.differentiable.mul hq.deriv)), ?_⟩
+  intro z
+  have hh := (P.hasDerivAt z).mul (hq z).hasDerivAt.cexp
+  unfold theta
+  have e : F = (fun z => P.eval z) * (fun z => Complex.exp (q z)) := funext he
+  rw [e, hh.deriv, Pi.mul_apply]
+  ring
+
+private theorem zeros_subset {F H : ℂ → ℂ} (hd : Differentiable ℂ F)
+    (hh : Differentiable ℂ H) (hne : ∃ z, F z ≠ 0)
+    {P : ℂ[X]} (he : ∀ z, theta F z * P.eval z = F z * H z) :
+    ∀ x, F x = 0 → x = 0 ∨ P.eval x = 0 := by
+  intro x hx
+  by_contra! h
+  have hf := hd.analyticAt x
+  have ht : analyticOrderAt F x ≠ ⊤ := by
+    intro ht
+    obtain ⟨z,hz⟩ := hne
+    exact hz ((show AnalyticOnNhd ℂ F Set.univ from fun y _ => hd.analyticAt y).eqOn_zero_of_preconnected_of_frequently_eq
+      isPreconnected_univ (Set.mem_univ x) (analyticOrderAt_eq_top.mp ht).frequently
+      (Set.mem_univ z))
+  have ho : analyticOrderAt (deriv F) x + 1 = analyticOrderAt F x := by
+    simpa only [hx, sub_zero] using hf.analyticOrderAt_deriv_add_one
+  have ha : AnalyticAt ℂ (fun z => z * P.eval z) x :=
+    (differentiable_id.mul P.differentiable).analyticAt x
+  have e : (fun z => z * P.eval z) • deriv F = H • F := by
+    funext z
+    change (z * P.eval z) * deriv F z = H z * F z
+    rw [mul_comm (H z), ← he, theta]
+    ring
+  have hr := analyticOrderAt_smul ha hf.deriv
+  rw [e, analyticOrderAt_smul (hh.analyticAt x) hf,
+    ha.analyticOrderAt_eq_zero.mpr (mul_ne_zero h.1 h.2),zero_add] at hr
+  have hle : analyticOrderAt F x ≤ analyticOrderAt (deriv F) x :=
+    by rw [← hr]; exact le_add_self
+  have hdne : analyticOrderAt (deriv F) x ≠ ⊤ := by
+    intro htop
+    rw [htop, top_add] at ho
+    exact ht ho.symm
+  rw [← ho] at hle
+  generalize analyticOrderAt (deriv F) x = v at hdne hle
+  cases v with
+  | top => exact hdne rfl
+  | coe v => exact Nat.not_succ_le_self v (by exact_mod_cast hle)
+
+private theorem nonzero_sum {a : ℕ → ℂ} {F : ℂ → ℂ}
+    (ha : ∀ z, HasSum (fun j => a j * z ^ j) (F z)) {i : ℕ} (hi : a i ≠ 0) :
+    ∃ z, F z ≠ 0 := by
+  by_contra! h
+  have hu := eq_zero_of_hasSum_zero (d := a) fun z => by rw [← h z]; exact ha z
+  exact hi (congrFun hu i)
+
+theorem finite_zeros_iff_relation {a : ℕ → ℂ} {F : ℂ → ℂ}
+    (ha : ∀ z, HasSum (fun j => a j * z ^ j) (F z)) {i : ℕ} (hi : a i ≠ 0) :
+    {z | F z = 0}.Finite ↔ ∃ P : ℂ[X], P ≠ 0 ∧ ∃ h, EntireSeq h ∧ Relation517 a P h := by
+  have hd := differentiable_of_hasSum ha
+  have hne := nonzero_sum ha hi
+  constructor
+  · intro hf
+    obtain ⟨P,H,hP,hH,he⟩ := factor_relation hd hne hf
+    have hs : ∀ z, HasSum (fun j => taylorCoeff H j * z ^ j) (H z) := fun z => by
+      simpa [taylorCoeff, smul_eq_mul, mul_comm, mul_left_comm, mul_assoc] using
+        Complex.hasSum_taylorSeries_of_entire hH 0 z
+    exact ⟨P,hP,taylorCoeff H,fun z => (hs z).summable,(relation_iff ha hs P).mpr he⟩
+  rintro ⟨P,hP,h,hh,he⟩
+  let H := fun z : ℂ => ∑' j, h j * z^j
+  have hs : ∀ z, HasSum (fun j => h j * z ^ j) (H z) := fun z => (hh z).hasSum
+  have hz := zeros_subset hd (differentiable_of_hasSum hs) hne ((relation_iff ha hs P).mp he)
+  apply (P.roots.toFinset.finite_toSet.insert (0 : ℂ)).subset
+  intro z hzz
+  rcases hz z hzz with h0|hroot
+  · exact Or.inl h0
+  exact Or.inr (Multiset.mem_toFinset.mpr ((Polynomial.mem_roots hP).mpr hroot))
+
+theorem main_iff_noRelation : Main517 ↔ NoRelation := by
+  constructor
+  · intro H n hn a ha hs P hP h hh hr
+    let F := fun z : ℂ => ∑' j, a j * z ^ j
+    have hf : ∀ z, HasSum (fun j => a j * z ^ j) (F z) := fun z => (ha z).hasSum
+    have hne : ∀ k, (a ∘ n) k ≠ 0 := fun k => (hs _).mpr ⟨k,rfl⟩
+    have hz : ∀ z, HasSum (fun k => (a ∘ n) k * z ^ n k) (F z) := by
+      intro z
+      have he : ∀ j ∉ Set.range n, a j * z ^ j = 0 := by
+        intro j hj
+        rw [not_not.mp (mt (hs j).mp hj), zero_mul]
+      exact (hn.1.injective.hasSum_iff he).mpr (hf z)
+    exact H hn hne hz 0 ((finite_zeros_iff_relation hf (i := n 0) (hne 0)).mpr
+      ⟨P,hP,h,hh,hr⟩)
+  intro H f n hn a ha hf w hw
+  obtain ⟨m,c,hm,hc,hs⟩ := operator_fabry hn ha hf 0 (fun _ => 1) one_ne_zero (C w)
+  have ht : ∀ z, HasSum (fun k => c k * z ^ m k) (f z - w) := by
+    simpa [operator,applySymbol] using hs
+  let d := Function.extend m c (0 : ℕ → ℂ)
+  have hd : ∀ j, d j ≠ 0 ↔ j ∈ Set.range m := by
+    intro j
+    by_cases hj : j ∈ Set.range m
+    · obtain ⟨k,rfl⟩ := hj
+      exact iff_of_true (by simpa only [d,hm.1.injective.extend_apply] using hc k) ⟨k,rfl⟩
+    · simp [d,Function.extend_apply' _ _ _ (show ¬ ∃ k, m k = j from hj),hj]
+  have hu : ∀ z, HasSum (fun j => d j * z ^ j) (f z - w) :=
+    hasSum_extend (f := fun z => f z - w) hm.1.injective ht
+  have hfin : {z | f z - w = 0}.Finite := by simpa only [sub_eq_zero] using hw
+  obtain ⟨P,hP,h,hh,hr⟩ := (finite_zeros_iff_relation (F := fun z => f z - w)
+    hu ((hd _).mpr ⟨0,rfl⟩)).mp hfin
+  exact H hm (fun z => (hu z).summable) hd hP hh hr
+
 end FabryTransfer
+#print axioms FabryTransfer.main_iff_noRelation
+#print axioms FabryTransfer.finite_zeros_iff_relation
 #print axioms FabryTransfer.no_polynomial_rhs
 #print axioms FabryTransfer.operator_fabry
 #print axioms FabryTransfer.operator_rational
