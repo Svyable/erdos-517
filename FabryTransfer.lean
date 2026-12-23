@@ -1969,6 +1969,99 @@ end Charge
 #print axioms FabryTransfer.Charge.comparison_fails
 #print axioms FabryTransfer.Charge.comparison_pays
 
+namespace Spine
+
+variable {a : ℕ → ℂ} {m : ℕ}
+
+def Pivot (a : ℕ → ℂ) (m : ℕ) : Prop := a m ≠ 0 ∧ ∀ i < m, a i = 0
+
+/-- Solve one row of P θA = AH by reflecting the earlier columns.
+    No convergence condition enters this finite recursion. -/
+noncomputable def row (a : ℕ → ℂ) (m : ℕ) (k : ℕ) : ℂ[X] →ₗ[ℂ] ℂ :=
+  (a m)⁻¹ • ((∑ i ∈ range (m+k+1), (a i * i) • Polynomial.lcoeff ℂ (m+k-i)) -
+    ∑ i ∈ (range k).attach, a (m+k-i.val) • row a m i.val)
+termination_by k
+decreasing_by exact Finset.mem_range.mp i.property
+
+noncomputable def quotient (a : ℕ → ℂ) (m : ℕ) (P : ℂ[X]) (k : ℕ) := row a m k P
+
+theorem step (a : ℕ → ℂ) (m : ℕ) (P : ℂ[X]) (k : ℕ) :
+    quotient a m P k = (a m)⁻¹ * (Conv (fun i => a i * i) P.coeff (m+k) -
+      ∑ i ∈ range k, a (m+k-i) * quotient a m P i) := by
+  unfold quotient
+  conv_lhs => rw [row]
+  rw [← Finset.sum_attach (range k) (fun i => a (m+k-i) * row a m i P)]
+  simp only [Conv,LinearMap.smul_apply,LinearMap.sub_apply,LinearMap.sum_apply,
+    smul_eq_mul,Polynomial.lcoeff_apply]
+
+private theorem split (hp : Pivot a m) (h : ℕ → ℂ) (k : ℕ) :
+    Conv a h (m+k) = (∑ i ∈ range k, a (m+k-i) * h i) + a m * h k := by
+  unfold Conv
+  rw [← Finset.sum_range_reflect, show m+k+1 = k+1+m by omega, Finset.sum_range_add,
+    Finset.sum_range_succ]
+  have he : ∀ i ≤ k, m+k-(k+1+m-1-i) = i := by intros; omega
+  rw [Finset.sum_eq_zero (s := range m) (by
+    intro i hi
+    have := mem_range.mp hi
+    rw [hp.2 _ (by omega), zero_mul]), add_zero, he k le_rfl,
+    show k+1+m-1-k = m by omega]
+  congr 1
+  refine Finset.sum_congr rfl fun i hi => ?_
+  rw [he i (by have := mem_range.mp hi; omega), show k+1+m-1-i = m+k-i by omega]
+
+theorem relation_iff_quotient (hp : Pivot a m) (P : ℂ[X]) (h : ℕ → ℂ) :
+    Relation517 a P h ↔ h = quotient a m P := by
+  constructor
+  · intro hr
+    funext k
+    induction k using Nat.strong_induction_on with
+    | h k ih =>
+      rw [step,hr,split hp]
+      have he := Finset.sum_congr (s₁ := range k) (s₂ := range k) rfl
+        (fun i hi => congrArg (fun v => a (m+k-i) * v) (ih i (mem_range.mp hi)))
+      rw [he,add_sub_cancel_left,inv_mul_cancel_left₀ hp.1]
+  rintro rfl j
+  by_cases hj : m ≤ j
+  · obtain ⟨k,rfl⟩ := Nat.exists_eq_add_of_le hj
+    rw [split hp]
+    conv_rhs => enter [2,2]; rw [step]
+    rw [mul_inv_cancel_left₀ hp.1]
+    ring
+  unfold Conv
+  refine Finset.sum_congr rfl fun i hi => ?_
+  have := mem_range.mp hi
+  rw [hp.2 i (by omega),zero_mul,zero_mul,zero_mul]
+
+/-- Exact all-row criterion, including a possible zero at the origin. -/
+theorem finite_iff (hp : Pivot a m) {F : ℂ → ℂ}
+    (hf : ∀ z, HasSum (fun i => a i * z ^ i) (F z)) :
+    {z | F z = 0}.Finite ↔ ∃ P : ℂ[X], P ≠ 0 ∧ EntireSeq (quotient a m P) := by
+  rw [finite_zeros_iff_relation hf hp.1]
+  simp only [relation_iff_quotient hp, exists_eq_right]
+
+theorem entire_iff (h : ℕ → ℂ) :
+    EntireSeq h ↔ ∀ R : ℕ, ∃ B : ℝ, ∀ k, ‖h k‖ * (R : ℝ)^k ≤ B := by
+  constructor
+  · intro hh R
+    obtain ⟨B,hB⟩ := (hh (R : ℂ)).tendsto_atTop_zero.norm.bddAbove_range
+    exact ⟨B,fun k => by simpa [norm_mul,norm_pow] using hB ⟨k,rfl⟩⟩
+  intro hh z
+  obtain ⟨R,hR⟩ := exists_nat_gt ‖z‖
+  have hr := (norm_nonneg z).trans_lt hR
+  obtain ⟨B,hB⟩ := hh R
+  have hs := summable_geometric_of_lt_one (div_nonneg (norm_nonneg z) hr.le)
+    ((div_lt_one hr).mpr hR)
+  refine Summable.of_norm_bounded (hs.mul_left B) fun k => ?_
+  rw [norm_mul,norm_pow]
+  calc
+    _ = ‖h k‖ * (R : ℝ)^k * (‖z‖ / R)^k := by rw [div_pow]; field_simp
+    _ ≤ _ := mul_le_mul_of_nonneg_right (hB k) (by positivity)
+
+end Spine
+
+#print axioms FabryTransfer.Spine.relation_iff_quotient
+#print axioms FabryTransfer.Spine.finite_iff
+#print axioms FabryTransfer.Spine.entire_iff
 end FabryTransfer
 #print axioms FabryTransfer.Charge.strip_identity
 #print axioms FabryTransfer.Charge.unique_charge
