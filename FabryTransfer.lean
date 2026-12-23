@@ -1479,7 +1479,104 @@ theorem comparison_pays (hn : StrictMono n) (h0 : a 0 = 1)
   exact he.trans (mul_le_mul_of_nonneg_left
     (mul_le_mul hsumw hsumv (Finset.sum_nonneg fun i _ => hv i) (sq_nonneg _)) (by norm_num))
 
+
+/-! A dual test combines the signed rows at the same multiplier degree
+before taking norms. All test data are independent of the unknown h. -/
+
+noncomputable def rowCoeff (a : ℕ → ℂ) (G M N d : ℕ) :=
+  strip a (fun x => if x = d then 1 else 0) 0 G M N
+
+private theorem decompose (a h : ℕ → ℂ) (D G M N L : ℕ) (hm : M ≤ L) (hk : N ≤ L) :
+    strip a h D G M N =
+      ∑ d ∈ Finset.Icc G (2*L), rowCoeff a G M N d * h (D+d) := by
+  unfold rowCoeff strip
+  simp only [Finset.sum_mul]
+  conv_rhs => rw [Finset.sum_comm]
+  refine Finset.sum_congr rfl fun i hi => ?_
+  conv_rhs => rw [Finset.sum_comm]
+  refine Finset.sum_congr rfl fun j hj => ?_
+  have h₁ := (near_mem hi).1
+  obtain ⟨h₂,h₃⟩ := far_mem hj
+  have hd : (M-i)+(N-j) ∈ Finset.Icc G (2*L) := Finset.mem_Icc.mpr (by omega)
+  rw [Finset.sum_eq_single_of_mem _ hd]
+  · simp [term]
+  intro d _ hne
+  simp [term,Ne.symm hne]
+
+noncomputable def signal (a : ℕ → ℂ) (S : Finset (ℕ × ℕ)) (c : ℕ × ℕ → ℂ) :=
+  ∑ p ∈ S, c p * (a p.1 * a p.2 * ((p.2 : ℂ) - p.1))
+
+noncomputable def loadAt (a : ℕ → ℂ) (G : ℕ) (S : Finset (ℕ × ℕ))
+    (c : ℕ × ℕ → ℂ) (d : ℕ) :=
+  ∑ p ∈ S, c p * (rowCoeff a G p.1 p.2 d - rowCoeff a G p.2 p.1 d)
+
+def Allowed (n : ℕ → ℕ) (D G L : ℕ) (S : Finset (ℕ × ℕ)) : Prop :=
+  ∀ p ∈ S, Cut n D G p.1 ∧ Cut n D G p.2 ∧ p.1 ≤ L ∧ p.2 ≤ L
+
+theorem signed_identity (hn : StrictMono n)
+    (ha : ∀ j, a j ≠ 0 ↔ j ∈ Set.range n) (hP : P ≠ 0)
+    (hr : Relation517 a P h) (hG : 0 < G) {L : ℕ} {S : Finset (ℕ × ℕ)}
+    (hs : Allowed n P.natDegree G L S) (c : ℕ × ℕ → ℂ) :
+    signal a S c * P.leadingCoeff =
+      ∑ d ∈ Finset.Icc G (2*L), loadAt a G S c d * h (P.natDegree+d) := by
+  unfold signal loadAt
+  simp only [Finset.sum_mul]
+  conv_rhs => rw [Finset.sum_comm]
+  refine Finset.sum_congr rfl fun p hp => ?_
+  obtain ⟨hm,hk,hm',hk'⟩ := hs p hp
+  have he := strip_identity hn ha hP hr hG hm hk
+  rw [decompose a h _ _ _ _ L hm' hk',decompose a h _ _ _ _ L hk' hm'] at he
+  simp only [mul_assoc (c p),sub_mul,← Finset.mul_sum,Finset.sum_sub_distrib]
+  linear_combination -c p * he
+
+/-- A sufficient condition involving only the input coefficients and support. -/
+def SignedTests (n : ℕ → ℕ) (a : ℕ → ℂ) : Prop :=
+  ∀ D : ℕ, ∃ R : ℝ, 0 < R ∧ ∀ K : ℕ, ∃ (G L : ℕ) (S : Finset (ℕ × ℕ))
+      (c : ℕ × ℕ → ℂ), K < G ∧ Allowed n D G L S ∧ signal a S c = 1 ∧
+      (∑ d ∈ Finset.Icc G (2*L), ‖loadAt a G S c d‖ / R^(D+d)) ≤ 1
+
+theorem signed_exclusion (hn : StrictMono n) (ha : ∀ j, a j ≠ 0 ↔ j ∈ Set.range n)
+    (ht : SignedTests n a) (hP : P ≠ 0) (hh : EntireSeq h) :
+    ¬ Relation517 a P h := by
+  intro hr
+  obtain ⟨R,hR,hgen⟩ := ht P.natDegree
+  have hpos := norm_pos_iff.mpr (Polynomial.leadingCoeff_ne_zero.mpr hP)
+  have hdec : Tendsto (fun j => ‖h j‖ * R^j) atTop (nhds 0) := by
+    simpa [norm_mul,norm_pow,Complex.norm_real,abs_of_pos hR,Real.norm_eq_abs] using
+      (hh (R : ℂ)).tendsto_atTop_zero.norm
+  obtain ⟨K,hK⟩ := eventually_atTop.1
+    (hdec.eventually (gt_mem_nhds (half_pos hpos)))
+  obtain ⟨G,L,S,c,hG,hs,hsig,hcost⟩ := hgen K
+  have he := signed_identity hn ha hP hr (by omega : 0 < G) hs c
+  rw [hsig,one_mul] at he
+  have hab : ‖P.leadingCoeff‖ ≤ ‖P.leadingCoeff‖ / 2 := by
+    calc
+      _ = ‖∑ d ∈ Finset.Icc G (2*L), loadAt a G S c d * h (P.natDegree+d)‖ :=
+        congrArg norm he
+      _ ≤ ∑ d ∈ Finset.Icc G (2*L), ‖loadAt a G S c d * h (P.natDegree+d)‖ :=
+        norm_sum_le _ _
+      _ ≤ (∑ d ∈ Finset.Icc G (2*L), ‖loadAt a G S c d‖ / R^(P.natDegree+d)) *
+          (‖P.leadingCoeff‖ / 2) := by
+        rw [Finset.sum_mul]
+        refine Finset.sum_le_sum fun d hd => ?_
+        have hgd := (Finset.mem_Icc.mp hd).1
+        have hv := (hK (P.natDegree+d) (by omega)).le
+        rw [norm_mul,div_mul_eq_mul_div,le_div_iff₀ (by positivity),mul_assoc]
+        exact mul_le_mul_of_nonneg_left hv (norm_nonneg _)
+      _ ≤ _ := mul_le_of_le_one_left (half_pos hpos).le hcost
+  linarith
+
+theorem main_of_signed_tests
+    (tests : ∀ {n : ℕ → ℕ}, Gaps n → ∀ {a : ℕ → ℂ}, EntireSeq a →
+      (∀ j, a j ≠ 0 ↔ j ∈ Set.range n) → SignedTests n a) : Main517 := by
+  apply main_iff_noRelation.mpr
+  intro n hn a he ha P hp h hh
+  exact signed_exclusion hn.1 ha (tests hn he ha) hp hh
+
 end Charge
+#print axioms FabryTransfer.Charge.signed_identity
+#print axioms FabryTransfer.Charge.signed_exclusion
+#print axioms FabryTransfer.Charge.main_of_signed_tests
 #print axioms FabryTransfer.Charge.comparison_entire
 #print axioms FabryTransfer.Charge.comparison_fails
 #print axioms FabryTransfer.Charge.comparison_pays
