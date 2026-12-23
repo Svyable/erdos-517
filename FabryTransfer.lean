@@ -566,7 +566,9 @@ private theorem relation_iff {a h : ℕ → ℂ} {F H : ℂ → ℂ}
   intro e
   have hu := eq_zero_of_hasSum_zero
     (d := fun j => Conv (fun i => a i * i) P.coeff j - Conv a h j) fun z => by
-      simpa only [sub_mul, ← theta, e z, sub_self] using (hl z).sub (hr z)
+      have ez := e z
+      unfold theta at ez
+      simpa only [sub_mul, ez, sub_self] using (hl z).sub (hr z)
   exact fun j => sub_eq_zero.mp (congrFun hu j)
 
 private theorem factor_relation {F : ℂ → ℂ} (hd : Differentiable ℂ F)
@@ -598,7 +600,8 @@ private theorem zeros_subset {F H : ℂ → ℂ} (hd : Differentiable ℂ F)
   have ht : analyticOrderAt F x ≠ ⊤ := by
     intro ht
     obtain ⟨z,hz⟩ := hne
-    exact hz ((show AnalyticOnNhd ℂ F Set.univ from fun y _ => hd.analyticAt y).eqOn_zero_of_preconnected_of_frequently_eq
+    have hAF : AnalyticOnNhd ℂ F Set.univ := fun y _ => hd.analyticAt y
+    exact hz (hAF.eqOn_zero_of_preconnected_of_frequently_eq
       isPreconnected_univ (Set.mem_univ x) (analyticOrderAt_eq_top.mp ht).frequently
       (Set.mem_univ z))
   have ho : analyticOrderAt (deriv F) x + 1 = analyticOrderAt F x := by
@@ -686,7 +689,150 @@ theorem main_iff_noRelation : Main517 ↔ NoRelation := by
     hu ((hd _).mpr ⟨0,rfl⟩)).mp hfin
   exact H hm (fun z => (hu z).summable) hd hP hh hr
 
+/-- Every shift in a gap gives a row with the same earlier coefficients. -/
+theorem gap_row {n : ℕ → ℕ} (hn : StrictMono n) {a h : ℕ → ℂ} {P : ℂ[X]}
+    (ha : ∀ j, a j ≠ 0 ↔ j ∈ Set.range n) (hr : Relation517 a P h)
+    {k s : ℕ} (hD : P.natDegree ≤ s) (hg : s < n (k+1) - n k) :
+    (∑ i ∈ range (n k), a i * h (n k+s-i)) =
+      a (n k) * ((n k : ℂ) * P.coeff s - h s) := by
+  have hole : ∀ i, n k < i → i ≤ n k+s → a i = 0 := by
+    intro i hi hi'
+    by_contra hne
+    obtain ⟨j,rfl⟩ := (ha i).mp hne
+    have hj := hn.lt_iff_lt.mp hi
+    have := hn.monotone (show k+1 ≤ j by omega)
+    omega
+  have he := hr (n k+s)
+  unfold Conv at he
+  have hl : (∑ i ∈ range (n k+s+1), a i * (i : ℂ) * P.coeff (n k+s-i)) =
+      a (n k) * (n k : ℂ) * P.coeff s := by
+    rw [Finset.sum_eq_single_of_mem (n k) (Finset.mem_range.mpr (by omega))]
+    · rw [Nat.add_sub_cancel_left]
+    intro i hi hne
+    have hh := Finset.mem_range.mp hi
+    by_cases hlt : i < n k
+    · rw [coeff_eq_zero_of_natDegree_lt (show P.natDegree < n k+s-i by omega), mul_zero]
+    rw [hole i (by omega) (by omega),zero_mul,zero_mul]
+  have hright : (∑ i ∈ range (n k+s+1), a i * h (n k+s-i)) =
+      ∑ i ∈ range (n k+1), a i * h (n k+s-i) := by
+    symm
+    refine Finset.sum_subset (Finset.range_mono (by omega)) ?_
+    intro i hi hi'
+    simp only [Finset.mem_range] at hi hi'
+    rw [hole i (by omega) (by omega),zero_mul]
+  rw [hl,hright,Finset.sum_range_succ,Nat.add_sub_cancel_left] at he
+  rw [mul_sub,← mul_assoc,eq_sub_iff_add_eq]
+  exact he.symm
+
+theorem gap_opposition {n : ℕ → ℕ} (hn : StrictMono n) {a h : ℕ → ℂ} {P : ℂ[X]}
+    (ha : ∀ j, a j ≠ 0 ↔ j ∈ Set.range n) (hr : Relation517 a P h)
+    {k s : ℕ} (hD : P.natDegree < s) (hg : s < n (k+1) - n k) (hs : h s ≠ 0) :
+    ∃ j < k, ((a (n j) * h (n k+s-n j)) / (a (n k)*h s)).re < 0 := by
+  have he := gap_row hn ha hr hD.le hg
+  have hne : a (n k)*h s ≠ 0 := mul_ne_zero ((ha _).mpr ⟨k,rfl⟩) hs
+  have hsum : (∑ i ∈ range (n k), ((a i * h (n k+s-i)) / (a (n k)*h s)).re) = -1 := by
+    rw [← Complex.re_sum, ← Finset.sum_div, he, coeff_eq_zero_of_natDegree_lt hD,
+      mul_zero, zero_sub, mul_neg, neg_div, div_self hne]
+    simp
+  by_contra! hbad
+  have hnon : 0 ≤ ∑ i ∈ range (n k), ((a i * h (n k+s-i)) / (a (n k)*h s)).re := by
+    apply Finset.sum_nonneg
+    intro i hi
+    by_cases hz : a i = 0
+    · simp [hz]
+    obtain ⟨j,rfl⟩ := (ha _).mp hz
+    exact hbad j (hn.lt_iff_lt.mp (Finset.mem_range.mp hi))
+  linarith
+
+theorem infinite_symbol {n : ℕ → ℕ} (hn : Gaps n) {a h : ℕ → ℂ} {P : ℂ[X]}
+    (ha : ∀ j, a j ≠ 0 ↔ j ∈ Set.range n) (hP : P ≠ 0)
+    (hr : Relation517 a P h) : {s | h s ≠ 0}.Infinite := by
+  intro hf
+  have htail : ∀ s, P.natDegree < s → h s = 0 := by
+    by_contra! hex
+    obtain ⟨s,hs,hne⟩ := hex
+    have hmem : s ∈ hf.toFinset := hf.mem_toFinset.mpr hne
+    let t := hf.toFinset.max' ⟨s,hmem⟩
+    have ht : h t ≠ 0 := hf.mem_toFinset.mp (Finset.max'_mem _ _)
+    have hst : s ≤ t := Finset.le_max' _ _ hmem
+    obtain ⟨k,hk⟩ := (gaps_unbounded_of_hasFabryGaps hn.1 hn.2 t).exists
+    obtain ⟨j,hj,hj'⟩ := gap_opposition hn.1 ha hr (hs.trans_le hst) hk ht
+    have he : h (n k+t-n j) = 0 := by
+      by_contra hh
+      have hlt := hn.1 hj
+      have hu : n k+t-n j ≤ t := Finset.le_max' _ _ (hf.mem_toFinset.mpr hh)
+      omega
+    simp [he] at hj'
+  have hlock : ∀ k, P.natDegree < n (k+1)-n k →
+      (n k : ℂ) * P.leadingCoeff = h P.natDegree := by
+    intro k hk
+    have he := gap_row hn.1 ha hr (s := P.natDegree) le_rfl hk
+    rw [Finset.sum_eq_zero (fun i hi => by
+      have := Finset.mem_range.mp hi
+      rw [htail _ (by omega),mul_zero])] at he
+    exact sub_eq_zero.mp ((mul_eq_zero.mp he.symm).resolve_left ((ha _).mpr ⟨k,rfl⟩))
+  have hg := gaps_unbounded_of_hasFabryGaps hn.1 hn.2 P.natDegree
+  obtain ⟨i,hi⟩ := hg.exists
+  obtain ⟨j,hj,hij⟩ := (hg.and_eventually (eventually_gt_atTop i)).exists
+  have he := mul_right_cancel₀ (Polynomial.leadingCoeff_ne_zero.mpr hP)
+    ((hlock i hi).trans (hlock j hj).symm)
+  exact (hn.1 hij).ne (by exact_mod_cast he)
+
+/-- One predecessor controls the whole chosen linear functional, with sharp averaging
+factor 1/k. The predecessor is allowed to depend on the functional. -/
+theorem gap_dual {n : ℕ → ℕ} (hn : StrictMono n) {a h : ℕ → ℂ} {P : ℂ[X]}
+    (ha : ∀ j, a j ≠ 0 ↔ j ∈ Set.range n) (hr : Relation517 a P h)
+    {k : ℕ} (hk : 0 < k) (S : Finset ℕ) (u : ℕ → ℂ)
+    (hw : ∀ s ∈ S, P.natDegree < s ∧ s < n (k+1) - n k)
+    (hu : ∑ s ∈ S, u s * h s ≠ 0) :
+    ∃ j < k, ((a (n j) * (∑ s ∈ S, u s * h (n k+s-n j))) /
+      (a (n k) * (∑ s ∈ S, u s * h s))).re ≤ -1 / (k : ℝ) := by
+  have row : ∀ s ∈ S, (∑ j ∈ range k, a (n j) * h (n k+s-n j)) = -(a (n k)*h s) := by
+    intro s hs
+    obtain ⟨hD,hg⟩ := hw s hs
+    have he := gap_row hn ha hr hD.le hg
+    rw [coeff_eq_zero_of_natDegree_lt hD,mul_zero,zero_sub,mul_neg] at he
+    rw [← he]
+    let v := fun i => a i * h (n k+s-i)
+    have hsub : (range k).image n ⊆ range (n k) := by
+      intro i hi
+      obtain ⟨j,hj,rfl⟩ := Finset.mem_image.mp hi
+      exact Finset.mem_range.mpr (hn (Finset.mem_range.mp hj))
+    have hsum : ∑ i ∈ (range k).image n, v i = ∑ i ∈ range (n k), v i := by
+      refine Finset.sum_subset hsub ?_
+      intro i hi hi'
+      have hzero : a i = 0 := by
+        by_contra hh
+        obtain ⟨j,rfl⟩ := (ha _).mp hh
+        exact hi' (Finset.mem_image.mpr ⟨j,Finset.mem_range.mpr
+          (hn.lt_iff_lt.mp (Finset.mem_range.mp hi)),rfl⟩)
+      simp [v,hzero]
+    rw [Finset.sum_image hn.injective.injOn] at hsum
+    exact hsum
+  let L := fun j => a (n j) * (∑ s ∈ S, u s * h (n k+s-n j))
+  let B := a (n k) * (∑ s ∈ S, u s * h s)
+  have hB : B ≠ 0 := mul_ne_zero ((ha _).mpr ⟨k,rfl⟩) hu
+  have he : ∑ j ∈ range k, L j = -B := by
+    simp only [L,B,Finset.mul_sum]
+    rw [Finset.sum_comm, ← Finset.sum_neg_distrib]
+    refine Finset.sum_congr rfl fun s hs => ?_
+    simp_rw [show ∀ j, a (n j) * (u s * h (n k+s-n j)) = u s * (a (n j) * h (n k+s-n j)) from fun _ => mul_left_comm _ _ _]
+    rw [← Finset.mul_sum,row s hs]
+    ring
+  have ht : ∑ j ∈ range k, (L j / B).re = -1 := by
+    rw [← Complex.re_sum, ← Finset.sum_div, he, neg_div, div_self hB]
+    simp
+  by_contra! hbad
+  have hlt : (∑ _j ∈ range k, (-1 : ℝ) / k) < ∑ j ∈ range k, (L j / B).re :=
+    Finset.sum_lt_sum_of_nonempty (Finset.range_nonempty.mpr hk)
+      (fun j hj => hbad j (Finset.mem_range.mp hj))
+  rw [ht,Finset.sum_const,Finset.card_range,nsmul_eq_mul,
+    mul_comm (k : ℝ), div_mul_cancel₀ _ (show (k : ℝ) ≠ 0 by positivity)] at hlt
+  exact lt_irrefl _ hlt
+
 end FabryTransfer
+#print axioms FabryTransfer.infinite_symbol
+#print axioms FabryTransfer.gap_dual
 #print axioms FabryTransfer.main_iff_noRelation
 #print axioms FabryTransfer.finite_zeros_iff_relation
 #print axioms FabryTransfer.no_polynomial_rhs
