@@ -905,8 +905,11 @@ theorem kill_near {h : ℕ → ℂ} (hh : EntireSeq h) (hi : {s | h s ≠ 0}.Inf
     simpa only [he,Nat.add_zero] using h0
   intro d hd hdr
   rw [← he]
-  have hz := LinearMap.mem_ker.mp ((Submodule.mem_iInf.mp hu) (⟨d-1,by omega⟩ : Fin r))
-  simpa only [A, Nat.sub_add_cancel hd] using hz
+  let i : Fin r := ⟨d-1,by omega⟩
+  have hle : (⨅ j, LinearMap.ker (A j)) ≤ LinearMap.ker (A i) :=
+    iInf_le (fun j => LinearMap.ker (A j)) i
+  have hz : L ((d-1)+1) u = 0 := LinearMap.mem_ker.mp (show u ∈ LinearMap.ker (A i) from hle hu)
+  rwa [Nat.sub_add_cancel hd] at hz
 
 /-- A fixed filter deletes a prescribed neighbourhood simultaneously at all long gaps. -/
 theorem distant_opposition {n : ℕ → ℕ} (hn : Gaps n) {a h : ℕ → ℂ} {P : ℂ[X]}
