@@ -1206,7 +1206,7 @@ private theorem short_full (hn : StrictMono n)
     rw [show P.natDegree + ((M-i)+(n k-j)) = n k + (P.natDegree + (M-i)) - j by omega,
       mul_assoc]
   rw [Finset.sum_congr rfl row, Finset.sum_eq_single_of_mem M
-    (Finset.mem_filter.mpr ⟨Finset.mem_range.mpr (Nat.lt_succ_self M),by simpa using hG⟩)]
+    (show M ∈ nearPart G M by simp [nearPart,hG])]
   · simp only [Nat.sub_self,↓reduceIte]
     ring
   intro i hi hne
@@ -1355,7 +1355,134 @@ theorem simultaneous (hn : StrictMono n)
   rw [hsym,← two_mul] at hsum
   exact hsum.trans (mul_le_mul_of_nonneg_left (all_strips hn hc hl a h hR) (by norm_num))
 
+
+/-- An entire comparison sequence that pays the unsigned estimate using only
+the constant coefficient. It does not solve the exact recurrence. -/
+noncomputable def comparison (a : ℕ → ℂ) (i : ℕ) := a i * i
+
+theorem comparison_entire (ha : EntireSeq a) : EntireSeq (comparison a) := by
+  let F := fun z : ℂ => ∑' i, a i * z ^ i
+  have hf : ∀ z, HasSum (fun i => a i * z ^ i) (F z) := fun z => (ha z).hasSum
+  exact fun z => (euler_step hf z).summable
+
+theorem comparison_fails (h0 : a 0 = 1) {m : ℕ} (hm : 0 < m) (hne : a m ≠ 0)
+    (hmin : ∀ j, 0 < j → j < m → a j = 0) :
+    ¬ Relation517 a 1 (comparison a) := by
+  intro hr
+  have he := hr (2*m)
+  unfold Conv at he
+  have hl : (∑ i ∈ Finset.range (2*m+1), a i * (i : ℂ) * (1 : ℂ[X]).coeff (2*m-i)) =
+      comparison a (2*m) := by
+    rw [Finset.sum_eq_single_of_mem (2*m) (Finset.mem_range.mpr (by omega))]
+    · simp [comparison]
+    intro i hi hne'
+    have := Finset.mem_range.mp hi
+    rw [coeff_eq_zero_of_natDegree_lt (show (1 : ℂ[X]).natDegree < 2*m-i by
+      rw [natDegree_one]; omega),mul_zero]
+  let v := fun i => a i * comparison a (2*m-i)
+  have hs : (∑ i ∈ ({0,m} : Finset ℕ), v i) = ∑ i ∈ Finset.range (2*m+1), v i := by
+    apply Finset.sum_subset
+    · intro i hi
+      simp only [Finset.mem_insert,Finset.mem_singleton] at hi
+      exact Finset.mem_range.mpr (by omega)
+    intro i hi hi'
+    simp only [Finset.mem_insert,Finset.mem_singleton] at hi'
+    have := Finset.mem_range.mp hi
+    unfold v comparison
+    by_cases hlt : i < m
+    · rw [hmin i (by omega) hlt,zero_mul]
+    by_cases heq : i = 2*m
+    · simp [heq]
+    rw [hmin (2*m-i) (by omega) (by omega),zero_mul,mul_zero]
+  rw [hl] at he
+  have ht := he.trans hs.symm
+  rw [Finset.sum_pair (show 0 ≠ m by omega)] at ht
+  unfold v at ht
+  rw [h0,one_mul,Nat.sub_zero,show 2*m-m = m by omega] at ht
+  have hz : a m * comparison a m = 0 := by linear_combination -ht
+  exact mul_ne_zero hne (mul_ne_zero hne (by exact_mod_cast hm.ne')) hz
+
+
+/-- The unsigned bound alone is compatible with every normalized input series.
+It does not even require a growth assumption. -/
+theorem comparison_pays (hn : StrictMono n) (h0 : a 0 = 1)
+    {S : Finset ℕ} {L : ℕ}
+    (hc : ∀ M ∈ S, Cut n (1 : ℂ[X]).natDegree G M) (hl : ∀ M ∈ S, M ≤ L)
+    {R : ℝ} (hR : 0 ≤ R) :
+    (∑ M ∈ S, ∑ N ∈ S,
+      weight a R M * weight a R N * ‖(1 : ℂ[X]).leadingCoeff‖ * |(N : ℝ) - M|) ≤
+      2 * ((∑ i ∈ Finset.range (L+1), weight a R i)^2 *
+        ∑ d ∈ Finset.Icc G (2*L), ‖comparison a ((1 : ℂ[X]).natDegree+d)‖ * R^d) := by
+  let U := Finset.range (L+1)
+  let w := weight a R
+  let v := fun j => if G ≤ j then w j * (j : ℝ) else 0
+  have hw : ∀ j, 0 ≤ w j := by intro j; unfold w weight; positivity
+  have hv : ∀ j, 0 ≤ v j := by
+    intro j
+    unfold v
+    split
+    · exact mul_nonneg (hw _) (Nat.cast_nonneg _)
+    · exact le_rfl
+  have hpair : ∀ M ∈ S, ∀ N ∈ S,
+      w M * w N * ‖(1 : ℂ[X]).leadingCoeff‖ * |(N : ℝ) - M| ≤ w M * v N + v M * w N := by
+    intro M hm N hk
+    have hd : |(N : ℝ) - M| ≤ (if G ≤ N then (N : ℝ) else 0) +
+        (if G ≤ M then (M : ℝ) else 0) := by
+      by_cases he : M = N
+      · subst N
+        simp only [sub_self,abs_zero]
+        split <;> positivity
+      have hsep : G ≤ M ∨ G ≤ N := by
+        by_contra! hbad
+        exact Finset.disjoint_left.mp (disjoint_cuts hn (hc _ hm) (hc _ hk) he)
+          (show 0 ∈ nearPart G M by simp [nearPart,hbad.1])
+          (show 0 ∈ nearPart G N by simp [nearPart,hbad.2])
+      have hM : (0 : ℝ) ≤ M := Nat.cast_nonneg _
+      have hN : (0 : ℝ) ≤ N := Nat.cast_nonneg _
+      rw [abs_le]
+      split_ifs with h₁ h₂ h₃
+      · constructor <;> linarith
+      · have hlt : (M : ℝ) < N := by exact_mod_cast (show M < N by omega)
+        constructor <;> linarith
+      · have hlt : (N : ℝ) < M := by exact_mod_cast (show N < M by omega)
+        constructor <;> linarith
+      · omega
+    rw [leadingCoeff_one,norm_one,mul_one]
+    refine (mul_le_mul_of_nonneg_left hd (mul_nonneg (hw M) (hw N))).trans_eq ?_
+    unfold v
+    split_ifs <;> ring
+  have hss : S ⊆ U := fun i hi => Finset.mem_range.mpr (Nat.lt_succ_of_le (hl i hi))
+  have hsumw : (∑ i ∈ S, w i) ≤ (∑ i ∈ U, w i)^2 := by
+    have h1 : 1 ≤ ∑ i ∈ U, w i := by
+      have hz : w 0 = 1 := by simp [w,weight,h0]
+      exact hz.symm.le.trans (Finset.single_le_sum (f := w) (fun i _ => hw i)
+        (show 0 ∈ U by simp [U]))
+    exact (Finset.sum_le_sum_of_subset_of_nonneg hss (fun i _ _ => hw i)).trans (by nlinarith)
+  have hsumv : (∑ j ∈ S, v j) ≤
+      ∑ d ∈ Finset.Icc G (2*L), ‖comparison a ((1 : ℂ[X]).natDegree+d)‖ * R^d := by
+    unfold v
+    rw [← Finset.sum_filter]
+    have ht : S.filter (fun j => G ≤ j) ⊆ Finset.Icc G (2*L) := by
+      intro i hi
+      obtain ⟨hi,hg⟩ := Finset.mem_filter.mp hi
+      have := hl i hi
+      exact Finset.mem_Icc.mpr ⟨hg,by omega⟩
+    refine le_trans (Finset.sum_le_sum_of_subset_of_nonneg ht
+      (fun i _ _ => mul_nonneg (hw i) (Nat.cast_nonneg i))) ?_
+    refine Finset.sum_le_sum fun i _ => le_of_eq ?_
+    simp only [w,weight,comparison,natDegree_one,Nat.zero_add,norm_mul,Complex.norm_natCast]
+    ring
+  have he := Finset.sum_le_sum (s := S) fun M hm =>
+    Finset.sum_le_sum (s := S) fun N hk => hpair M hm N hk
+  simp only [Finset.sum_add_distrib,← Finset.mul_sum,← Finset.sum_mul] at he
+  rw [mul_comm (∑ i ∈ S, v i),← two_mul] at he
+  exact he.trans (mul_le_mul_of_nonneg_left
+    (mul_le_mul hsumw hsumv (Finset.sum_nonneg fun i _ => hv i) (sq_nonneg _)) (by norm_num))
+
 end Charge
+#print axioms FabryTransfer.Charge.comparison_entire
+#print axioms FabryTransfer.Charge.comparison_fails
+#print axioms FabryTransfer.Charge.comparison_pays
 
 end FabryTransfer
 #print axioms FabryTransfer.Charge.strip_identity
