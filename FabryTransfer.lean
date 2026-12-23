@@ -2976,7 +2976,7 @@ noncomputable def col (w : ℕ → ℝ) (i j : ℕ) : ℝ :=
   if i ≤ j then w i / ((j-i).factorial : ℝ) else 0
 
 theorem factorial_ladder (w : ℕ → ℝ) : Ladder (fun i => (i : ℝ)) (col w) := by
-  refine ⟨fun i j hij => by exact_mod_cast hij,fun i j hj => by simp [col,hj.not_ge],?_⟩
+  refine ⟨fun i j hij => by change (i : ℝ) < j; exact_mod_cast hij,fun i j hj => by simp [col,hj.not_ge],?_⟩
   intro i j
   by_cases hij : i ≤ j
   · rw [col,col,ite_eq_left hij,ite_eq_left (by omega : i ≤ j+1),
@@ -2996,16 +2996,11 @@ variable {a h : ℕ → ℂ} {P : ℂ[X]} {T : ℕ} {c b₀ : ℂ}
 def ExpTail (h : ℕ → ℂ) (T : ℕ) (c b₀ : ℂ) : Prop :=
   c ≠ 0 ∧ b₀ ≠ 0 ∧ ∀ d ≥ T, h d = c * b₀^d * Charge.facInv d
 
-private theorem clear_zero (hr : Relation517 a P h) (hd : P.natDegree < T)
-    (ht : ExpTail h T c b₀) {j : ℕ} (hj : j < N) (hc : Clear a T j) (z : ℂ) :
+noncomputable def expCoeff (c b₀ : ℂ) (i : ℕ) := c * b₀^i * Charge.facInv i
+
+private theorem project_zero (ht : ExpTail h 0 c b₀) {j : ℕ} (hj : j < N)
+    (hv : Conv a h j = 0) (z : ℂ) :
     ∑ i ∈ (range N).filter (fun i => a i ≠ 0), col (fun i => (z*a i / b₀^i).re) i j = 0 := by
-  have hv : Conv a h j = 0 := by
-    rw [← hr]
-    refine Finset.sum_eq_zero fun i hi => ?_
-    by_cases hn : a i = 0
-    · simp [hn]
-    rw [coeff_eq_zero_of_natDegree_lt (hd.trans_le (hc i (Nat.le_of_lt_succ
-      (Finset.mem_range.mp hi)) hn)),mul_zero]
   have he : ∑ i ∈ range N, cell a h j i = 0 := by
     rw [← Finset.sum_subset (Finset.range_mono (show j+1 ≤ N by omega)) (f := cell a h j)
       (by intro i _ hi; simp only [Finset.mem_range] at hi; simp [cell,show ¬ i ≤ j by omega]),← hv]
@@ -3019,7 +3014,7 @@ private theorem clear_zero (hr : Relation517 a P h) (hd : P.natDegree < T)
   by_cases hn : a i = 0
   · simp [hn,cell]
   by_cases hi : i ≤ j
-  · simp only [ite_eq_left hn,cell,ite_eq_left hi,col,ht.2.2 _ (hc i hi hn)]
+  · simp only [ite_eq_left hn,cell,ite_eq_left hi,col,ht.2.2 _ (Nat.zero_le _)]
     have eq : z / (c*b₀^j) * (a i * (c*b₀^(j-i) * Charge.facInv (j-i))) =
         (z*a i / b₀^i) * (((j-i).factorial : ℂ)⁻¹) := by
       have h₁ := ht.1
@@ -3028,32 +3023,23 @@ private theorem clear_zero (hr : Relation517 a P h) (hd : P.natDegree < T)
       rw [show b₀^j = b₀^i * b₀^(j-i) by rw [← pow_add,Nat.add_sub_of_le hi]]
       field_simp
     rw [eq]
-    simp [Complex.mul_re,div_eq_mul_inv]
+    rw [← Complex.ofReal_natCast, ← Complex.ofReal_inv, Complex.mul_re,
+      Complex.ofReal_re,Complex.ofReal_im,mul_zero,sub_zero,div_eq_mul_inv]
   simp [col,cell,hi]
 
-/-- The unforced rows cancel collectively at most once per occupied
-column after the pivot. Complex phases are unrestricted. -/
-theorem exp_density (hr : Relation517 a P h) (hd : P.natDegree < T)
-    (ht : ExpTail h T c b₀) (hm : Spine.Pivot a m) (N : ℕ) :
-    N ≤ m + ((range N).filter fun i => a i ≠ 0).card * (T+1) := by
+
+/-- Sharp prefix uncertainty for multiplication by a scaled exponential.
+No convergence, gap or recurrence assumptions. -/
+theorem uncertainty (hc : c ≠ 0) (hb : b₀ ≠ 0)
+    (hm : Spine.Pivot a m) (hmN : m < N) :
+    N < m + ((range N).filter fun i => a i ≠ 0).card +
+      ((range N).filter fun j => Conv a (expCoeff c b₀) j ≠ 0).card := by
   classical
-  by_cases hmN : N ≤ m
-  · omega
-  replace hmN := lt_of_not_ge hmN
   let S := (range N).filter fun i => a i ≠ 0
-  let F := (range N).filter fun j => m ≤ j ∧ Clear a T j
-  have sub : range N ⊆ range m ∪ ((S ×ˢ range T).image fun p => p.1+p.2) ∪ F := by
-    intro j hj
-    by_cases hjm : j < m
-    · exact Finset.mem_union_left _ (Finset.mem_union_left _ (Finset.mem_range.mpr hjm))
-    by_cases hc : Clear a T j
-    · exact Finset.mem_union_right _ (Finset.mem_filter.mpr ⟨hj,le_of_not_gt hjm,hc⟩)
-    unfold Clear at hc
-    push Not at hc
-    obtain ⟨i,hij,hai,hij'⟩ := hc
-    have hi : i ∈ S := Finset.mem_filter.mpr ⟨Finset.mem_range.mpr (hij.trans_lt (Finset.mem_range.mp hj)),hai⟩
-    exact Finset.mem_union_left _ (Finset.mem_union_right _ (Finset.mem_image.mpr ⟨(i,j-i),
-      Finset.mem_product.mpr ⟨hi,Finset.mem_range.mpr hij'⟩,Nat.add_sub_of_le hij⟩))
+  let g := Conv a (expCoeff c b₀)
+  let F := (range N).filter fun j => m ≤ j ∧ g j = 0
+  let U := (range N).filter fun j => g j ≠ 0
+  have ht : ExpTail (expCoeff c b₀) 0 c b₀ := ⟨hc,hb,fun _ _ => rfl⟩
   let z := b₀^m / a m
   let w := fun i => (z*a i / b₀^i).re
   have hp : 0 < ∑ i ∈ S, col w i m := by
@@ -3072,12 +3058,76 @@ theorem exp_density (hr : Relation517 a P h) (hd : P.natDegree < T)
     apply zero_bound (N := N) (factorial_ladder w) S F hp
     intro j hj
     obtain ⟨hj,hmj,hc⟩ := Finset.mem_filter.mp hj
-    have := hc m hmj hm.1
-    exact ⟨by omega,Finset.mem_range.mp hj,clear_zero hr hd ht (Finset.mem_range.mp hj) hc z⟩
-  have hbound := (Finset.card_le_card sub).trans ((Finset.card_union_le _ _).trans
-    (Nat.add_le_add ((Finset.card_union_le _ _).trans
-      (Nat.add_le_add (le_refl _) Finset.card_image_le)) hf.le))
-  rw [Finset.card_range,Finset.card_range,Finset.card_product,Finset.card_range] at hbound
+    have he := project_zero (a := a) ht (Finset.mem_range.mp hj) hc z
+    have hne : m ≠ j := by
+      intro e
+      subst j
+      exact hp.ne' he
+    exact ⟨lt_of_le_of_ne hmj hne,Finset.mem_range.mp hj,he⟩
+  have sub : range N ⊆ range m ∪ F ∪ U := by
+    intro j hj
+    by_cases h0 : g j = 0
+    · apply Finset.mem_union_left
+      rcases lt_or_ge j m with h'|h'
+      · exact Finset.mem_union_left _ (Finset.mem_range.mpr h')
+      exact Finset.mem_union_right _ (Finset.mem_filter.mpr ⟨hj,h',h0⟩)
+    exact Finset.mem_union_right _ (Finset.mem_filter.mpr ⟨hj,h0⟩)
+  have hh := (Finset.card_le_card sub).trans ((Finset.card_union_le _ _).trans
+    (Nat.add_le_add (Finset.card_union_le _ _) (le_refl U.card)))
+  rw [Finset.card_range,Finset.card_range] at hh
+  change N < m + S.card + U.card
+  omega
+
+/-- Every departure from an exponential template is charged at its own shift.
+Overlapping translates are paid only once. -/
+theorem defect_cover (hr : Relation517 a P h) (hc : c ≠ 0) (hb : b₀ ≠ 0)
+    (hm : Spine.Pivot a m) (hmN : m < N) (E : Finset ℕ)
+    (he : ∀ d < N, d ∉ E → P.coeff d = 0 ∧ h d = expCoeff c b₀ d) :
+    let S := (range N).filter fun i => a i ≠ 0
+    N < m + S.card + (((S ×ˢ E).image fun p => p.1+p.2) ∩ range N).card := by
+  classical
+  intro S
+  apply lt_of_lt_of_le (uncertainty hc hb hm hmN)
+  refine Nat.add_le_add (le_refl _) (Finset.card_le_card ?_)
+  intro j hj
+  obtain ⟨hj,hne⟩ := Finset.mem_filter.mp hj
+  refine Finset.mem_inter.mpr ⟨?_,hj⟩
+  by_contra hn
+  have clean : ∀ i ≤ j, a i ≠ 0 → P.coeff (j-i) = 0 ∧ h (j-i) = expCoeff c b₀ (j-i) := by
+    intro i hi hai
+    have hjN := Finset.mem_range.mp hj
+    apply he _ (by omega)
+    intro hd
+    have hs : i ∈ S := Finset.mem_filter.mpr ⟨Finset.mem_range.mpr (by omega),hai⟩
+    exact hn (Finset.mem_image.mpr ⟨(i,j-i),Finset.mem_product.mpr ⟨hs,hd⟩,Nat.add_sub_of_le hi⟩)
+  apply hne
+  calc
+    _ = Conv a h j := by
+      refine Finset.sum_congr rfl fun i hi => ?_
+      by_cases hai : a i = 0
+      · simp [hai]
+      rw [(clean i (Nat.le_of_lt_succ (Finset.mem_range.mp hi)) hai).2]
+    _ = 0 := by
+      rw [← hr]
+      refine Finset.sum_eq_zero fun i hi => ?_
+      by_cases hai : a i = 0
+      · simp [hai]
+      rw [(clean i (Nat.le_of_lt_succ (Finset.mem_range.mp hi)) hai).1,mul_zero]
+
+theorem exp_density (hr : Relation517 a P h) (hd : P.natDegree < T)
+    (ht : ExpTail h T c b₀) (hm : Spine.Pivot a m) (N : ℕ) :
+    N ≤ m + ((range N).filter fun i => a i ≠ 0).card * (T+1) := by
+  by_cases hmN : N ≤ m
+  · omega
+  let S := (range N).filter fun i => a i ≠ 0
+  have hl := defect_cover hr ht.1 ht.2.1 hm (lt_of_not_ge hmN) (range T) (by
+    intro d _ h
+    have hd' : T ≤ d := le_of_not_gt (mt Finset.mem_range.mpr h)
+    exact ⟨coeff_eq_zero_of_natDegree_lt (hd.trans_le hd'),ht.2.2 d hd'⟩)
+  have hu := (Finset.card_le_card (Finset.inter_subset_left
+    ((S ×ˢ range T).image fun p => p.1+p.2) (range N))).trans Finset.card_image_le
+  rw [Finset.card_product,Finset.card_range] at hu
+  change N < m + S.card + (((S ×ˢ range T).image fun p => p.1+p.2) ∩ range N).card at hl
   change N ≤ m + S.card * (T+1)
   rw [Nat.mul_add,Nat.mul_one]
   omega
@@ -3117,6 +3167,8 @@ end Crossing
 #print axioms FabryTransfer.Crossing.turn_bound
 #print axioms FabryTransfer.Crossing.zero_bound
 #print axioms FabryTransfer.Crossing.factorial_ladder
+#print axioms FabryTransfer.Crossing.uncertainty
+#print axioms FabryTransfer.Crossing.defect_cover
 #print axioms FabryTransfer.Crossing.exp_density
 #print axioms FabryTransfer.Crossing.exclude_exp_tail
 end FabryTransfer
