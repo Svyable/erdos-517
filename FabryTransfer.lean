@@ -1871,7 +1871,9 @@ theorem fails_at_three (hc : OneClass a) (h1 : a 1 ≠ 0) :
     by_contra hh
     have := hc.2 3 hh
     omega
-  norm_num [Conv,Finset.sum_range_succ,tailSeq,comparison,h2,h3,h1] at he
+  have hp : (1 : ℂ[X]).coeff 2 = 0 :=
+    Polynomial.coeff_eq_zero_of_natDegree_lt (by simp)
+  norm_num [Conv,Finset.sum_range_succ,tailSeq,comparison,h2,h3,hp,h1] at he
 
 private theorem surrogate_short (hn : StrictMono n)
     (ha : ∀ j, a j ≠ 0 ↔ j ∈ Set.range n) (hc : OneClass a)
@@ -1915,7 +1917,7 @@ private theorem surrogate_short (hn : StrictMono n)
   intro i hi hne
   obtain ⟨hi₁,hi₂⟩ := near_mem hi
   unfold comparison
-  rw [hole _ (by omega) (by omega),zero_mul,mul_zero]
+  rw [hole (n k + (n l-i)) (by omega) (by omega),zero_mul,mul_zero]
 
 /-- The same entire comparison satisfies every reflected pair at every width. -/
 theorem all_widths (hn : StrictMono n)
@@ -1942,7 +1944,17 @@ theorem all_widths (hn : StrictMono n)
     rw [Nat.add_comm (M-i) (N-j),mul_comm (a i) (a j)]
   linear_combination splitRow M N hm hk - splitRow N M hk hm - symm
 
+theorem reflected_countermodel (hn : StrictMono n)
+    (ha : ∀ j, a j ≠ 0 ↔ j ∈ Set.range n) (hc : OneClass a)
+    (he : EntireSeq a) (h1 : a 1 ≠ 0) :
+    ∃ h, EntireSeq h ∧ ¬ Relation517 a 1 h ∧
+      ∀ G M N, 0 < G → Cut n 0 G M → Cut n 0 G N →
+      strip a h 0 G M N - strip a h 0 G N M = a M * a N * ((N : ℂ) - M) :=
+  ⟨surrogate a, surrogate_entire he, fails_at_three hc h1,
+    fun _ _ _ hg hm hk => all_widths hn ha hc hg hm hk⟩
+
 end Charge
+#print axioms FabryTransfer.Charge.reflected_countermodel
 #print axioms FabryTransfer.Charge.surrogate_entire
 #print axioms FabryTransfer.Charge.exact_residual
 #print axioms FabryTransfer.Charge.fails_at_three
