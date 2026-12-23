@@ -28,17 +28,18 @@ jobs:
           import re
           from pathlib import Path
           out = Path("audit").read_text()
-          for name in ["Balance.quarter", "Balance.split_exists", "Balance.separate", "Balance.input_density", "Balance.exclude_tilt", "Balance.selected_density", "Balance.tilt_of_ratios", "Balance.escape_ratio", "Spine.positive_recovery", "Spine.family_density", "Spine.root_density", "Spine.family_windows", "Spine.relation_iff_quotient", "Spine.finite_iff", "Spine.entire_iff", "Spine.common_radius", "Spine.windows_iff", "Spine.main_iff_windows", "Spine.sparse_recovery", "Spine.mask", "Spine.deep_windows", "Spine.main_iff_deepSpike", "Charge.reflected_countermodel", "Charge.surrogate_entire", "Charge.exact_residual", "Charge.fails_at_three", "Charge.all_widths", "Charge.factorial_countermodel", "Charge.signed_identity", "Charge.signed_exclusion", "Charge.infinite_zeros_of_signed_tests", "Charge.shifted_strip", "Charge.fixed_width_obstruction", "Charge.comparison_entire", "Charge.comparison_fails", "Charge.comparison_pays", "Charge.strip_identity", "Charge.unique_charge", "Charge.simultaneous", "explicit_escape", "unbounded_escape", "delay_one", "two_gap_identity", "response_tail", "one_sided_exact", "distant_opposition", "infinite_symbol", "gap_dual", "main_iff_noRelation", "finite_zeros_iff_relation", "no_polynomial_rhs", "operator_fabry", "operator_rational", "output_gaps", "transfer",
+          for name in ["Balance.quarter", "Balance.split_exists", "Balance.separate", "Balance.input_density", "Balance.exclude_tilt", "Balance.selected_density", "Balance.tilt_of_ratios", "Balance.escape_ratio", "Balance.factorial_obstruction", "Spine.positive_recovery", "Spine.family_density", "Spine.root_density", "Spine.family_windows", "Spine.relation_iff_quotient", "Spine.finite_iff", "Spine.entire_iff", "Spine.common_radius", "Spine.windows_iff", "Spine.main_iff_windows", "Spine.sparse_recovery", "Spine.mask", "Spine.deep_windows", "Spine.main_iff_deepSpike", "Charge.reflected_countermodel", "Charge.surrogate_entire", "Charge.exact_residual", "Charge.fails_at_three", "Charge.all_widths", "Charge.factorial_countermodel", "Charge.signed_identity", "Charge.signed_exclusion", "Charge.infinite_zeros_of_signed_tests", "Charge.shifted_strip", "Charge.fixed_width_obstruction", "Charge.comparison_entire", "Charge.comparison_fails", "Charge.comparison_pays", "Charge.strip_identity", "Charge.unique_charge", "Charge.simultaneous", "explicit_escape", "unbounded_escape", "delay_one", "two_gap_identity", "response_tail", "one_sided_exact", "distant_opposition", "infinite_symbol", "gap_dual", "main_iff_noRelation", "finite_zeros_iff_relation", "no_polynomial_rhs", "operator_fabry", "operator_rational", "output_gaps", "transfer",
                        "rational_target", "dilation"]:
               m = re.search(r"'FabryTransfer\." + name + r"' depends on axioms: \[([^\]]*)\]", out)
               assert m and set(m[1].split(", ")) <= {"propext", "Classical.choice", "Quot.sound"}, name
           PY
           LEAN_PATH=. lake env leanchecker FabryTransfer
-      - name: Reject a closed gap edge and an off-by-one reflection
+      - name: Reject closed edge, shifted reflection and factor-nine separation
         run: |
           set -eo pipefail
           sed 's/(hg : D < n (k+1)/(hg : D ≤ n (k+1)/' FabryTransfer.lean > Mutant.lean
           sed -i 's/a (m+k-i.val) • row/a (m+k-i.val+1) • row/' Mutant.lean
+          sed -i '/^namespace Balance$/,/^end Balance$/s/10 \*/9 */g' Mutant.lean
           line=$(grep -n '    have h₂ := hn.monotone' Mutant.lean | cut -d: -f1)
           test -n "$line"
           if lake env lean Mutant.lean > bad.log 2>&1; then exit 1; fi
@@ -46,3 +47,6 @@ jobs:
           step=$(grep -n '^theorem step ' Mutant.lean | cut -d: -f1)
           test -n "$step"
           grep -F "Mutant.lean:$((step+2)):" bad.log | grep 'unsolved goals'
+          cut=$(grep -n -F '  nlinarith [mul_le_mul h₁ h₂ (by linarith' Mutant.lean | cut -d: -f1)
+          test -n "$cut"
+          grep -F "Mutant.lean:$cut:" bad.log | grep 'linarith failed'

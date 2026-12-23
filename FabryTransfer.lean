@@ -2790,6 +2790,26 @@ theorem escape_ratio {n : ℕ → ℕ} (hn : Gaps n)
     (tilt_of_ratios (fun x hx => hc.1 x (by omega))
       (fun x d hx hd => hc.2 x (by omega) d (by omega))) (by omega) hr
 
+
+/-- Entire convergence alone cannot imply the separation used above. -/
+theorem factorial_obstruction :
+    EntireSeq Charge.facInv ∧ (∀ i, Charge.facInv i ≠ 0) ∧
+      ∀ T W, ¬ Tilt Charge.facInv T W := by
+  have hp : ∀ i : ℕ, 0 < (i.factorial : ℝ) :=
+    fun i => by exact_mod_cast Nat.factorial_pos i
+  refine ⟨Charge.facInv_entire,fun i => inv_ne_zero (by exact_mod_cast (Nat.factorial_pos i).ne'),?_⟩
+  intro T W ht
+  let x := T+W
+  have he := ht.2 x (x+1) W (by unfold x; omega) (by omega) le_rfl
+  rw [show x+1+W = x+W+1 by omega] at he
+  simp only [Charge.facInv,norm_inv,Complex.norm_natCast,Nat.factorial_succ,
+    Nat.cast_mul,Nat.cast_add,Nat.cast_one] at he
+  have hx := hp x
+  have hy := hp (x+W)
+  field_simp at he
+  have hw : (W : ℝ) ≤ x := by exact_mod_cast (show W ≤ x by unfold x; omega)
+  linarith [Nat.cast_nonneg (α := ℝ) W]
+
 end Balance
 
 #print axioms FabryTransfer.Balance.quarter
@@ -2800,6 +2820,7 @@ end Balance
 #print axioms FabryTransfer.Balance.selected_density
 #print axioms FabryTransfer.Balance.tilt_of_ratios
 #print axioms FabryTransfer.Balance.escape_ratio
+#print axioms FabryTransfer.Balance.factorial_obstruction
 end FabryTransfer
 #print axioms FabryTransfer.Charge.strip_identity
 #print axioms FabryTransfer.Charge.unique_charge
