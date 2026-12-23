@@ -601,7 +601,7 @@ private theorem zeros_subset {F H : ℂ → ℂ} (hd : Differentiable ℂ F)
     intro ht
     obtain ⟨z,hz⟩ := hne
     have hAF : AnalyticOnNhd ℂ F Set.univ := fun y _ => hd.analyticAt y
-    exact hz (hAF.eqOn_zero_of_preconnected_of_frequently_eq
+    exact hz (hAF.eqOn_zero_of_preconnected_of_frequently_eq_zero
       isPreconnected_univ (Set.mem_univ x) (analyticOrderAt_eq_top.mp ht).frequently
       (Set.mem_univ z))
   have ho : analyticOrderAt (deriv F) x + 1 = analyticOrderAt F x := by
@@ -824,7 +824,7 @@ theorem gap_dual {n : ℕ → ℕ} (hn : StrictMono n) {a h : ℕ → ℂ} {P : 
     simp
   by_contra! hbad
   have hlt : (∑ _j ∈ range k, (-1 : ℝ) / k) < ∑ j ∈ range k, (L j / B).re :=
-    Finset.sum_lt_sum_of_nonempty (Finset.range_nonempty.mpr hk)
+    Finset.sum_lt_sum_of_nonempty ⟨0,Finset.mem_range.mpr hk⟩
       (fun j hj => hbad j (Finset.mem_range.mp hj))
   rw [ht,Finset.sum_const,Finset.card_range,nsmul_eq_mul,
     mul_comm (k : ℝ), div_mul_cancel₀ _ (show (k : ℝ) ≠ 0 by positivity)] at hlt
