@@ -107,10 +107,10 @@ theorem rank_bound {n m : ℕ → ℕ} (hn : StrictMono n) (hm : StrictMono m)
     have hk : k < K := hn.lt_iff_lt.mp (by omega)
     exact mem_union_right _ (mem_image.mpr ⟨(k,s),
       mem_product.mpr ⟨mem_range.mpr hk, mem_range.mpr (by exact Nat.lt_succ_of_le hs')⟩, he.symm⟩)
-  have hc := (Finset.card_le_card sub).trans ((card_union_le _ _).trans
-    (Nat.add_le_add (Nat.le_refl _) card_image_le))
-  rw [card_image_of_injective _ hm.injective, card_product, card_range, card_range,
-    card_range, card_range] at hc
+  have hc := (Finset.card_le_card sub).trans ((Finset.card_union_le _ _).trans
+    (Nat.add_le_add (Nat.le_refl _) Finset.card_image_le))
+  rw [Finset.card_image_of_injective _ hm.injective, Finset.card_product, Finset.card_range, Finset.card_range,
+    Finset.card_range, Finset.card_range] at hc
   omega
 
 theorem spread {n m : ℕ → ℕ} (hn : Gaps n) (hm : StrictMono m)
@@ -389,7 +389,7 @@ private theorem euler_step {a : ℕ → ℂ} {f : ℂ → ℂ}
   | zero => simp
   | succ j =>
     rw [taylorCoeff_eq_of_hasSum hd hf (j+1)]
-    rw [if_pos (show 1 ≤ j+1 by omega), Nat.add_sub_cancel, taylorCoeff, taylorCoeff,
+    rw [ite_eq_left (show 1 ≤ j+1 by omega), Nat.add_sub_cancel, taylorCoeff, taylorCoeff,
       iteratedDeriv_succ', factorial_succ, Nat.cast_mul]
     have hp : (j ! : ℂ) ≠ 0 := by exact_mod_cast (Nat.factorial_pos j).ne'
     have hq : ((j+1 : ℕ) : ℂ) ≠ 0 := by exact_mod_cast (Nat.succ_ne_zero j)
@@ -499,7 +499,24 @@ theorem operator_rational (H : Main517) {n : ℕ → ℕ} (hn : Gaps n)
     simpa using hs
   exact rational_target H hm hc hs' Q P hQ
 
+/-- No nontrivial normalized linear differential equation with polynomial RHS. -/
+theorem no_polynomial_rhs {n : ℕ → ℕ} (hn : Gaps n)
+    {a : ℕ → ℂ} (ha : ∀ k, a k ≠ 0)
+    {f : ℂ → ℂ} (hf : ∀ z, HasSum (fun k => a k * z ^ n k) (f z))
+    (D : ℕ) (T : ℕ → ℂ[X]) (ht : T D ≠ 0) (P : ℂ[X]) :
+    ¬ ∀ z, operator D T f z = P.eval z := by
+  intro he
+  obtain ⟨m,c,hm,hc,hs⟩ := operator_fabry hn ha hf D T ht P
+  have hz : ∀ z, HasSum (fun k => c k * z ^ m k) ((fun _ : ℂ => (0 : ℂ)) z) := by
+    intro z
+    simpa only [he z, sub_self] using hs z
+  have hu := eq_zero_of_hasSum_zero (d := Function.extend m c 0)
+    (hasSum_extend (f := fun _ => 0) hm.1.injective hz)
+  apply hc 0
+  simpa only [hm.1.injective.extend_apply, Pi.zero_apply] using congrFun hu (m 0)
+
 end FabryTransfer
+#print axioms FabryTransfer.no_polynomial_rhs
 #print axioms FabryTransfer.operator_fabry
 #print axioms FabryTransfer.operator_rational
 #print axioms FabryTransfer.rational_target

@@ -15,14 +15,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Identify public solution without running it
-        run: |
-          url=https://conjectures.io/results/aadf8628-bd7f-4665-b75b-91f841128c5c/solution/download
-          if curl --max-time 20 -fsSL "$url" -o "$RUNNER_TEMP/source"; then
-            sha256sum "$RUNNER_TEMP/source"
-            wc -lc "$RUNNER_TEMP/source"
-            grep -E '^(public )?import |^theorem target' "$RUNNER_TEMP/source" | cut -c1-150 | head -20
-          fi
       - uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
         with:
           build: false
@@ -31,6 +23,21 @@ jobs:
         run: |
           set -eo pipefail
           lake env lean -DwarningAsError=true -o FabryTransfer.olean FabryTransfer.lean | tee audit
-          grep 'depends on axioms' audit
-          ! grep -E 'sorryAx|native_decide|ofReduceBool' audit
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          out = Path("audit").read_text()
+          for name in ["no_polynomial_rhs", "operator_fabry", "operator_rational", "output_gaps", "transfer",
+                       "rational_target", "dilation"]:
+              m = re.search(r"'FabryTransfer\." + name + r"' depends on axioms: \[([^\]]*)\]", out)
+              assert m and set(m[1].split(", ")) <= {"propext", "Classical.choice", "Quot.sound"}, name
+          PY
           LEAN_PATH=. lake env leanchecker FabryTransfer
+      - name: Reject an edge with a gap equal to the width
+        run: |
+          set -eo pipefail
+          sed 's/(hg : D < n (k+1)/(hg : D ≤ n (k+1)/' FabryTransfer.lean > Mutant.lean
+          line=$(grep -n '    have h₂ := hn.monotone' Mutant.lean | cut -d: -f1)
+          test -n "$line"
+          if lake env lean Mutant.lean > bad.log 2>&1; then exit 1; fi
+          grep -F "Mutant.lean:$((line+1)):" bad.log | grep 'omega could not prove'
