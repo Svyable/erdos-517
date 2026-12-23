@@ -1141,7 +1141,226 @@ theorem delay_one {h : ℕ → ℂ} (hh : EntireSeq h) (hi : {s | h s ≠ 0}.Inf
     have := hS s hs
     rw [hb s (by omega),hb (s+1) (by omega)]
 
+/-! ## Simultaneous charging across separated prefix cuts -/
+
+namespace Charge
+
+def nearPart (G M : ℕ) := (Finset.range (M+1)).filter fun i => M-i < G
+def farPart (G M : ℕ) := (Finset.range (M+1)).filter fun i => ¬ M-i < G
+
+def Cut (n : ℕ → ℕ) (D G M : ℕ) : Prop :=
+  ∃ k, n k = M ∧ D + G ≤ n (k+1) - n k
+
+private theorem near_mem {i G M : ℕ} (hi : i ∈ nearPart G M) :
+    i ≤ M ∧ M-i < G :=
+  ⟨Nat.le_of_lt_succ (Finset.mem_range.mp (Finset.mem_filter.mp hi).1),
+    (Finset.mem_filter.mp hi).2⟩
+
+private theorem far_mem {i G M : ℕ} (hi : i ∈ farPart G M) :
+    i ≤ M ∧ G ≤ M-i :=
+  ⟨Nat.le_of_lt_succ (Finset.mem_range.mp (Finset.mem_filter.mp hi).1),
+    le_of_not_gt (Finset.mem_filter.mp hi).2⟩
+
+theorem disjoint_cuts {n : ℕ → ℕ} (hn : StrictMono n) {D G M N : ℕ}
+    (hm : Cut n D G M) (hk : Cut n D G N) (hne : M ≠ N) :
+    Disjoint (nearPart G M) (nearPart G N) := by
+  obtain ⟨l,rfl,hl⟩ := hm
+  obtain ⟨k,rfl,hk⟩ := hk
+  apply Finset.disjoint_left.mpr
+  intro i hi hj
+  obtain ⟨hi₁,hi₂⟩ := near_mem hi
+  obtain ⟨hj₁,hj₂⟩ := near_mem hj
+  rcases lt_trichotomy l k with h|h|h
+  · have := hn.monotone (show l+1 ≤ k by omega)
+    omega
+  · exact hne (congrArg n h)
+  · have := hn.monotone (show k+1 ≤ l by omega)
+    omega
+
+variable {n : ℕ → ℕ} {a h : ℕ → ℂ} {P : ℂ[X]} {G M N : ℕ}
+
+noncomputable def term (a h : ℕ → ℂ) (D M N i j : ℕ) :=
+  a i * a j * h (D + ((M-i)+(N-j)))
+
+noncomputable def strip (a h : ℕ → ℂ) (D G M N : ℕ) :=
+  ∑ i ∈ nearPart G M, ∑ j ∈ farPart G N, term a h D M N i j
+
+private theorem short_full (hn : StrictMono n)
+    (ha : ∀ j, a j ≠ 0 ↔ j ∈ Set.range n) (hP : P ≠ 0)
+    (hr : Relation517 a P h) (hG : 0 < G) (hk : Cut n P.natDegree G N) (M : ℕ) :
+    (∑ i ∈ nearPart G M, ∑ j ∈ Finset.range (N+1), term a h P.natDegree M N i j)
+      = a M * a N * P.leadingCoeff * (N : ℂ) := by
+  obtain ⟨k,rfl,hk⟩ := hk
+  have row : ∀ i ∈ nearPart G M, (∑ j ∈ Finset.range (n k+1),
+      term a h P.natDegree M (n k) i j) =
+      a i * ((if M-i = 0 then (n k : ℂ) else 0) * (a (n k) * P.leadingCoeff)) := by
+    intro i hi
+    have hd := (near_mem hi).2
+    have hv := probe_profile hn ha hP hr (k := k) (d := M-i) (by omega)
+    rw [prefixProbe,div_eq_iff (mul_ne_zero ((ha _).mpr ⟨k,rfl⟩)
+      (Polynomial.leadingCoeff_ne_zero.mpr hP))] at hv
+    rw [← hv, Finset.mul_sum]
+    refine Finset.sum_congr rfl fun j hj => ?_
+    have hj' := Finset.mem_range.mp hj
+    unfold term
+    rw [show P.natDegree + ((M-i)+(n k-j)) = n k + (P.natDegree + (M-i)) - j by omega,
+      mul_assoc]
+  rw [Finset.sum_congr rfl row, Finset.sum_eq_single_of_mem M
+    (Finset.mem_filter.mpr ⟨Finset.mem_range.mpr (Nat.lt_succ_self M),by simpa using hG⟩)]
+  · simp only [Nat.sub_self,↓reduceIte]
+    ring
+  intro i hi hne
+  have := (near_mem hi).1
+  rw [ite_eq_right (show M-i ≠ 0 by omega),zero_mul,mul_zero]
+
+/-- The near-near rectangle disappears exactly before taking norms. -/
+theorem strip_identity (hn : StrictMono n)
+    (ha : ∀ j, a j ≠ 0 ↔ j ∈ Set.range n) (hP : P ≠ 0)
+    (hr : Relation517 a P h) (hG : 0 < G) (hm : Cut n P.natDegree G M)
+    (hk : Cut n P.natDegree G N) :
+    strip a h P.natDegree G M N - strip a h P.natDegree G N M =
+      a M * a N * P.leadingCoeff * ((N : ℂ) - M) := by
+  let corner := fun X Y => ∑ i ∈ nearPart G X, ∑ j ∈ nearPart G Y,
+    term a h P.natDegree X Y i j
+  have splitRow : ∀ X Y, Cut n P.natDegree G Y →
+      corner X Y + strip a h P.natDegree G X Y =
+        a X * a Y * P.leadingCoeff * (Y : ℂ) := by
+    intro X Y hy
+    rw [← short_full hn ha hP hr hG hy X]
+    unfold corner strip
+    rw [← Finset.sum_add_distrib]
+    refine Finset.sum_congr rfl fun i _ => ?_
+    exact Finset.sum_filter_add_sum_filter_not (Finset.range (Y+1))
+      (fun j => Y-j < G) _
+  have symm : corner M N = corner N M := by
+    unfold corner
+    rw [Finset.sum_comm]
+    refine Finset.sum_congr rfl fun j _ => Finset.sum_congr rfl fun i _ => ?_
+    unfold term
+    rw [Nat.add_comm (M-i) (N-j),mul_comm (a i) (a j)]
+  linear_combination splitRow M N hk - splitRow N M hm - symm
+
+
+/-- A cell is recorded by the two endpoints and the two input degrees. -/
+abbrev Cell := Σ _ : ℕ × ℕ, ℕ × ℕ
+
+def cells (S : Finset ℕ) (G : ℕ) : Finset Cell :=
+  (S ×ˢ S).sigma (fun p => nearPart G p.1 ×ˢ farPart G p.2)
+
+def ticket (x : Cell) : (ℕ × ℕ) × ℕ :=
+  (x.2, (x.1.1-x.2.1)+(x.1.2-x.2.2))
+
+theorem unique_charge (hn : StrictMono n) {D : ℕ} {S : Finset ℕ}
+    (hc : ∀ M ∈ S, Cut n D G M) : Set.InjOn ticket ↑(cells S G) := by
+  rintro ⟨⟨M,N⟩,i,j⟩ hx ⟨⟨U,V⟩,p,q⟩ hy he
+  simp only [cells,Finset.mem_coe,Finset.mem_sigma,Finset.mem_product] at hx hy
+  simp only [ticket,Prod.mk.injEq] at he
+  obtain ⟨⟨rfl,rfl⟩,hd⟩ := he
+  have heq : M = U := by
+    by_contra hne
+    exact Finset.disjoint_left.mp
+      (disjoint_cuts hn (hc _ hx.1.1) (hc _ hy.1.1) hne) hx.2.1 hy.2.1
+  subst U
+  have h₁ := (far_mem hx.2.2).1
+  have h₂ := (far_mem hy.2.2).1
+  have hev : N = V := by omega
+  subst V
+  rfl
+
+noncomputable def weight (a : ℕ → ℂ) (R : ℝ) (i : ℕ) := ‖a i‖ * R^i
+
+noncomputable def price (a h : ℕ → ℂ) (D : ℕ) (R : ℝ) (t : (ℕ × ℕ) × ℕ) :=
+  weight a R t.1.1 * weight a R t.1.2 * (‖h (D+t.2)‖ * R^t.2)
+
+private theorem strip_bound (a h : ℕ → ℂ) (D G M N : ℕ) {R : ℝ} (hR : 0 ≤ R) :
+    ‖strip a h D G M N‖ * R^(M+N) ≤
+      ∑ ij ∈ nearPart G M ×ˢ farPart G N, price a h D R (ticket ⟨(M,N),ij⟩) := by
+  rw [Finset.sum_product]
+  unfold strip
+  refine le_trans (mul_le_mul_of_nonneg_right (norm_sum_le _ _) (pow_nonneg hR _)) ?_
+  rw [Finset.sum_mul]
+  refine Finset.sum_le_sum fun i hi => ?_
+  refine le_trans (mul_le_mul_of_nonneg_right (norm_sum_le _ _) (pow_nonneg hR _)) ?_
+  rw [Finset.sum_mul]
+  refine Finset.sum_le_sum fun j hj => ?_
+  have hi' := (near_mem hi).1
+  have hj' := (far_mem hj).1
+  simp only [term,price,ticket,weight,norm_mul]
+  rw [show M+N = i+j+((M-i)+(N-j)) by omega,pow_add,pow_add R i j]
+  exact le_of_eq (by ring)
+
+theorem all_strips (hn : StrictMono n) {D L : ℕ} {S : Finset ℕ}
+    (hc : ∀ M ∈ S, Cut n D G M) (hl : ∀ M ∈ S, M ≤ L)
+    (a h : ℕ → ℂ) {R : ℝ} (hR : 0 ≤ R) :
+    (∑ M ∈ S, ∑ N ∈ S, ‖strip a h D G M N‖ * R^(M+N)) ≤
+      (∑ i ∈ Finset.range (L+1), weight a R i)^2 *
+      ∑ d ∈ Finset.Icc G (2*L), ‖h (D+d)‖ * R^d := by
+  let U := Finset.range (L+1)
+  let T := (U ×ˢ U) ×ˢ Finset.Icc G (2*L)
+  have hsub : (cells S G).image ticket ⊆ T := by
+    intro x hx
+    obtain ⟨⟨⟨M,N⟩,i,j⟩,he,rfl⟩ := Finset.mem_image.mp hx
+    simp only [cells,Finset.mem_sigma,Finset.mem_product] at he
+    obtain ⟨hi,_⟩ := near_mem he.2.1
+    obtain ⟨hj,hgj⟩ := far_mem he.2.2
+    have hm := hl M he.1.1
+    have hk := hl N he.1.2
+    simp only [T,U,ticket,Finset.mem_product,Finset.mem_range,Finset.mem_Icc]
+    omega
+  have htotal : ∑ t ∈ T, price a h D R t =
+      (∑ i ∈ U, weight a R i)^2 * ∑ d ∈ Finset.Icc G (2*L), ‖h (D+d)‖ * R^d := by
+    unfold T
+    rw [Finset.sum_product]
+    simp only [price,← Finset.mul_sum,← Finset.sum_mul]
+    rw [Finset.sum_product]
+    simp only [← Finset.mul_sum,← Finset.sum_mul,sq]
+  refine le_trans (b := ∑ x ∈ cells S G, price a h D R (ticket x)) ?_ ?_
+  · unfold cells
+    rw [Finset.sum_sigma, Finset.sum_product]
+    exact Finset.sum_le_sum fun M _ => Finset.sum_le_sum fun N _ =>
+      strip_bound a h D G M N hR
+  · rw [← htotal]
+    exact Finset.sum_le_sum_of_injOn ticket (unique_charge hn hc) hsub
+      (fun _ _ => le_rfl) (fun t _ _ => by unfold price weight; positivity)
+
+
+/-- Simultaneous inequality with no coefficient ratios and no cut-count factor. -/
+theorem simultaneous (hn : StrictMono n)
+    (ha : ∀ j, a j ≠ 0 ↔ j ∈ Set.range n) (hP : P ≠ 0)
+    (hr : Relation517 a P h) (hG : 0 < G) {S : Finset ℕ} {L : ℕ}
+    (hc : ∀ M ∈ S, Cut n P.natDegree G M) (hl : ∀ M ∈ S, M ≤ L)
+    {R : ℝ} (hR : 0 ≤ R) :
+    (∑ M ∈ S, ∑ N ∈ S,
+      weight a R M * weight a R N * ‖P.leadingCoeff‖ * |(N : ℝ) - M|) ≤
+      2 * ((∑ i ∈ Finset.range (L+1), weight a R i)^2 *
+        ∑ d ∈ Finset.Icc G (2*L), ‖h (P.natDegree+d)‖ * R^d) := by
+  let b := fun M N => ‖strip a h P.natDegree G M N‖ * R^(M+N)
+  have hpair : ∀ M ∈ S, ∀ N ∈ S,
+      weight a R M * weight a R N * ‖P.leadingCoeff‖ * |(N : ℝ) - M| ≤
+      b M N + b N M := by
+    intro M hm N hk
+    have ht := norm_sub_le (strip a h P.natDegree G M N) (strip a h P.natDegree G N M)
+    rw [strip_identity hn ha hP hr hG (hc M hm) (hc N hk),norm_mul,norm_mul,norm_mul,
+      show (N : ℂ) - M = ((N : ℝ) - M : ℝ) by simp,
+      Complex.norm_real, Real.norm_eq_abs] at ht
+    unfold b weight
+    rw [Nat.add_comm N M,← add_mul]
+    convert mul_le_mul_of_nonneg_right ht (pow_nonneg hR (M+N)) using 1
+    rw [pow_add]
+    ring
+  have hsum := Finset.sum_le_sum (s := S) fun M hm =>
+    Finset.sum_le_sum (s := S) fun N hk => hpair M hm N hk
+  simp only [Finset.sum_add_distrib] at hsum
+  have hsym : (∑ M ∈ S, ∑ N ∈ S, b N M) = ∑ M ∈ S, ∑ N ∈ S, b M N := Finset.sum_comm
+  rw [hsym,← two_mul] at hsum
+  exact hsum.trans (mul_le_mul_of_nonneg_left (all_strips hn hc hl a h hR) (by norm_num))
+
+end Charge
+
 end FabryTransfer
+#print axioms FabryTransfer.Charge.strip_identity
+#print axioms FabryTransfer.Charge.unique_charge
+#print axioms FabryTransfer.Charge.simultaneous
 #print axioms FabryTransfer.explicit_escape
 #print axioms FabryTransfer.unbounded_escape
 #print axioms FabryTransfer.delay_one
