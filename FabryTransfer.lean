@@ -2906,7 +2906,7 @@ theorem turn_bound {u : ℕ → ℝ} {v : ℕ → ℕ → ℝ} (hv : Ladder u v)
     let q := S.min' hn
     have hq : q ∈ S := S.min'_mem hn
     have hqx : q ≤ x := (S.min'_le _ hi).trans (le_of_not_gt fun h => hi' (hv.2.1 i x h))
-    let w := fun i j => (u q - u i) * v i j
+    let w := fun i j => (u i - u q) * v i j
     have hw : Ladder u w := by
       refine ⟨hv.1,fun l j hj => by simp [w,hv.2.1 l j hj],?_⟩
       intro l j
@@ -2937,7 +2937,7 @@ theorem turn_bound {u : ℕ → ℝ} {v : ℕ → ℕ → ℝ} (hv : Ladder u v)
     have hw' : Ladder u (fun i j => -w i j) := by
       refine ⟨hw.1,fun i j hj => by simp [hw.2.1 i j hj],?_⟩
       intro l j
-      rw [hw.2.2 l j,mul_neg]
+      simp only [hw.2.2 l j,mul_neg]
     have hk := ih hw' (S.erase q) (x := z) (by
       rw [Finset.sum_neg_distrib]
       exact neg_pos.mpr hgz) (by
@@ -2948,9 +2948,177 @@ theorem turn_bound {u : ℕ → ℝ} {v : ℕ → ℕ → ℝ} (hv : Ladder u v)
     rw [Finset.card_erase_of_mem hq] at hk
     omega
 
+
+private theorem turns_of_zeros (Z : Finset ℕ)
+    (hz : ∀ j ∈ Z, x < j ∧ j < N ∧ f j = 0) : Turns N f x Z.card := by
+  induction Z using Finset.strongInductionOn generalizing x f with
+  | _ Z ih =>
+    by_cases hn : Z.Nonempty
+    · let y := Z.min' hn
+      have hy : y ∈ Z := Z.min'_mem hn
+      obtain ⟨hxy,hyN,hfy⟩ := hz y hy
+      have ht : Turns N (-f) y (Z.erase y).card := by
+        apply ih _ (Finset.erase_ssubset hy)
+        intro j hj
+        obtain ⟨hne,hj⟩ := Finset.mem_erase.mp hj
+        exact ⟨lt_of_le_of_ne (Z.min'_le j hj) (Ne.symm hne),(hz j hj).2.1,
+          by simp [(hz j hj).2.2]⟩
+      rw [← Finset.card_erase_add_one hy,Turns]
+      exact ⟨y,hxy,hyN,hfy.le,ht⟩
+    simp [Finset.not_nonempty_iff_eq_empty.mp hn,Turns]
+
+theorem zero_bound {u : ℕ → ℝ} {v : ℕ → ℕ → ℝ} (hv : Ladder u v)
+    (S Z : Finset ℕ) (hx : 0 < ∑ i ∈ S, v i x)
+    (hz : ∀ j ∈ Z, x < j ∧ j < N ∧ ∑ i ∈ S, v i j = 0) : Z.card < S.card :=
+  turn_bound hv S hx (turns_of_zeros Z hz)
+
+noncomputable def col (w : ℕ → ℝ) (i j : ℕ) : ℝ :=
+  if i ≤ j then w i / ((j-i).factorial : ℝ) else 0
+
+theorem factorial_ladder (w : ℕ → ℝ) : Ladder (fun i => (i : ℝ)) (col w) := by
+  refine ⟨fun i j hij => by exact_mod_cast hij,fun i j hj => by simp [col,hj.not_ge],?_⟩
+  intro i j
+  by_cases hij : i ≤ j
+  · rw [col,col,ite_eq_left hij,ite_eq_left (by omega : i ≤ j+1),
+      show j+1-i = j-i+1 by omega,Nat.factorial_succ,Nat.cast_mul,
+      ← Nat.cast_sub (by omega : i ≤ j+1),show j+1-i = j-i+1 by omega]
+    have hn : (0 : ℝ) < ↑(j-i+1 : ℕ) := by positivity
+    field_simp
+  by_cases he : i = j+1
+  · subst i
+    simp [col]
+  simp [col,hij,show ¬ i ≤ j+1 by omega]
+
+open Balance
+
+variable {a h : ℕ → ℂ} {P : ℂ[X]} {T : ℕ} {c b₀ : ℂ}
+
+def ExpTail (h : ℕ → ℂ) (T : ℕ) (c b₀ : ℂ) : Prop :=
+  c ≠ 0 ∧ b₀ ≠ 0 ∧ ∀ d ≥ T, h d = c * b₀^d * Charge.facInv d
+
+private theorem clear_zero (hr : Relation517 a P h) (hd : P.natDegree < T)
+    (ht : ExpTail h T c b₀) {j : ℕ} (hj : j < N) (hc : Clear a T j) (z : ℂ) :
+    ∑ i ∈ (range N).filter (fun i => a i ≠ 0), col (fun i => (z*a i / b₀^i).re) i j = 0 := by
+  have hv : Conv a h j = 0 := by
+    rw [← hr]
+    refine Finset.sum_eq_zero fun i hi => ?_
+    by_cases hn : a i = 0
+    · simp [hn]
+    rw [coeff_eq_zero_of_natDegree_lt (hd.trans_le (hc i (Nat.le_of_lt_succ
+      (Finset.mem_range.mp hi)) hn)),mul_zero]
+  have he : ∑ i ∈ range N, cell a h j i = 0 := by
+    rw [← Finset.sum_subset (Finset.range_mono (show j+1 ≤ N by omega)) (f := cell a h j)
+      (by intro i _ hi; simp only [Finset.mem_range] at hi; simp [cell,show ¬ i ≤ j by omega]),← hv]
+    unfold Conv
+    exact Finset.sum_congr rfl fun i hi => ite_eq_left (Nat.le_of_lt_succ (Finset.mem_range.mp hi))
+  have hz : ∑ i ∈ range N, (z / (c*b₀^j) * cell a h j i).re = 0 := by
+    rw [← Complex.re_sum,← Finset.mul_sum,he,mul_zero,Complex.zero_re]
+  rw [Finset.sum_filter]
+  refine Eq.trans (Finset.sum_congr rfl ?_) hz
+  intro i _
+  by_cases hn : a i = 0
+  · simp [hn,cell]
+  by_cases hi : i ≤ j
+  · simp only [ite_eq_left hn,cell,ite_eq_left hi,col,ht.2.2 _ (hc i hi hn)]
+    have eq : z / (c*b₀^j) * (a i * (c*b₀^(j-i) * Charge.facInv (j-i))) =
+        (z*a i / b₀^i) * (((j-i).factorial : ℂ)⁻¹) := by
+      have h₁ := ht.1
+      have h₂ := ht.2.1
+      unfold Charge.facInv
+      rw [show b₀^j = b₀^i * b₀^(j-i) by rw [← pow_add,Nat.add_sub_of_le hi]]
+      field_simp
+    rw [eq]
+    simp [Complex.mul_re,div_eq_mul_inv]
+  simp [col,cell,hi]
+
+/-- The unforced rows cancel collectively at most once per occupied
+column after the pivot. Complex phases are unrestricted. -/
+theorem exp_density (hr : Relation517 a P h) (hd : P.natDegree < T)
+    (ht : ExpTail h T c b₀) (hm : Spine.Pivot a m) (N : ℕ) :
+    N ≤ m + ((range N).filter fun i => a i ≠ 0).card * (T+1) := by
+  classical
+  by_cases hmN : N ≤ m
+  · omega
+  replace hmN := lt_of_not_ge hmN
+  let S := (range N).filter fun i => a i ≠ 0
+  let F := (range N).filter fun j => m ≤ j ∧ Clear a T j
+  have sub : range N ⊆ range m ∪ ((S ×ˢ range T).image fun p => p.1+p.2) ∪ F := by
+    intro j hj
+    by_cases hjm : j < m
+    · exact Finset.mem_union_left _ (Finset.mem_union_left _ (Finset.mem_range.mpr hjm))
+    by_cases hc : Clear a T j
+    · exact Finset.mem_union_right _ (Finset.mem_filter.mpr ⟨hj,le_of_not_gt hjm,hc⟩)
+    unfold Clear at hc
+    push Not at hc
+    obtain ⟨i,hij,hai,hij'⟩ := hc
+    have hi : i ∈ S := Finset.mem_filter.mpr ⟨Finset.mem_range.mpr (hij.trans_lt (Finset.mem_range.mp hj)),hai⟩
+    exact Finset.mem_union_left _ (Finset.mem_union_right _ (Finset.mem_image.mpr ⟨(i,j-i),
+      Finset.mem_product.mpr ⟨hi,Finset.mem_range.mpr hij'⟩,Nat.add_sub_of_le hij⟩))
+  let z := b₀^m / a m
+  let w := fun i => (z*a i / b₀^i).re
+  have hp : 0 < ∑ i ∈ S, col w i m := by
+    rw [Finset.sum_eq_single_of_mem m (show m ∈ S from Finset.mem_filter.mpr
+      ⟨Finset.mem_range.mpr hmN,hm.1⟩)]
+    · have hz : z*a m / b₀^m = 1 := by
+        unfold z
+        rw [div_mul_cancel₀ _ hm.1,div_self (pow_ne_zero _ ht.2.1)]
+      simp [col,w,hz]
+    intro i hi hne
+    have hmi : ¬ i ≤ m := by
+      intro hle
+      exact (Finset.mem_filter.mp hi).2 (hm.2 i (lt_of_le_of_ne hle hne))
+    simp [col,hmi]
+  have hf : F.card < S.card := by
+    apply zero_bound (N := N) (factorial_ladder w) S F hp
+    intro j hj
+    obtain ⟨hj,hmj,hc⟩ := Finset.mem_filter.mp hj
+    have := hc m hmj hm.1
+    exact ⟨by omega,Finset.mem_range.mp hj,clear_zero hr hd ht (Finset.mem_range.mp hj) hc z⟩
+  have hbound := (Finset.card_le_card sub).trans ((Finset.card_union_le _ _).trans
+    (Nat.add_le_add ((Finset.card_union_le _ _).trans
+      (Nat.add_le_add (le_refl _) Finset.card_image_le)) hf.le))
+  rw [Finset.card_range,Finset.card_range,Finset.card_product,Finset.card_range] at hbound
+  change N ≤ m + S.card * (T+1)
+  rw [Nat.mul_add,Nat.mul_one]
+  omega
+
+theorem exclude_exp_tail {n : ℕ → ℕ} (hn : Gaps n)
+    (ha : ∀ i, a i ≠ 0 ↔ i ∈ Set.range n)
+    (hd : P.natDegree < T) (ht : ExpTail h T c b₀) :
+    ¬ Relation517 a P h := by
+  intro hr
+  obtain ⟨K,hK⟩ := eventually_atTop.1
+    (hn.2.eventually_ge_atTop (((n 0 + (T+1) + 1 : ℕ) : ℝ)))
+  let k := K+1
+  have hk : 0 < k := Nat.succ_pos _
+  have hh := (le_div_iff₀ (by exact_mod_cast hk : (0 : ℝ) < k)).mp (hK k (by unfold k; omega))
+  have hl : (n 0 + (T+1) + 1) * k ≤ n k := by exact_mod_cast hh
+  have hs : ((range (n k)).filter fun i => a i ≠ 0) ⊆ (range k).image n := by
+    intro i hi
+    obtain ⟨hi,hne⟩ := Finset.mem_filter.mp hi
+    obtain ⟨j,rfl⟩ := (ha i).mp hne
+    exact Finset.mem_image.mpr ⟨j,Finset.mem_range.mpr (hn.1.lt_iff_lt.mp (Finset.mem_range.mp hi)),rfl⟩
+  have hc := (Finset.card_le_card hs).trans Finset.card_image_le
+  rw [Finset.card_range] at hc
+  have hm : Spine.Pivot a (n 0) := by
+    refine ⟨(ha _).mpr ⟨0,rfl⟩,?_⟩
+    intro l hl
+    by_contra hne
+    obtain ⟨j,rfl⟩ := (ha l).mp hne
+    exact hl.not_ge (hn.1.monotone (Nat.zero_le j))
+  have hu := (exp_density hr hd ht hm (n k)).trans
+    (Nat.add_le_add (le_refl (n 0)) (Nat.mul_le_mul_right (T+1) hc))
+  nlinarith [Nat.mul_le_mul_left (n 0) (show 1 ≤ k from hk)]
+
+
+
 end Crossing
 
 #print axioms FabryTransfer.Crossing.turn_bound
+#print axioms FabryTransfer.Crossing.zero_bound
+#print axioms FabryTransfer.Crossing.factorial_ladder
+#print axioms FabryTransfer.Crossing.exp_density
+#print axioms FabryTransfer.Crossing.exclude_exp_tail
 end FabryTransfer
 #print axioms FabryTransfer.Charge.strip_identity
 #print axioms FabryTransfer.Charge.unique_charge
