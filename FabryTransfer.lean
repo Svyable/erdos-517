@@ -1689,6 +1689,7 @@ theorem fixed_width_obstruction (hn : StrictMono n)
     have e₂ := shifted_strip hsep hb h₃ h₁ h₄ h₂ (by omega : 0 < G) hgb
     rw [decompose a _ _ _ _ _ L hm' hk'] at e₁
     rw [decompose a _ _ _ _ _ L hk' hm'] at e₂
+    simp only [Nat.zero_add] at e₁ e₂
     simp only [mul_assoc (c p),sub_mul,← Finset.mul_sum,Finset.sum_sub_distrib,e₁,e₂]
     ring
   rw [hsig] at he
@@ -1708,7 +1709,85 @@ theorem fixed_width_obstruction (hn : StrictMono n)
       _ ≤ _ := mul_le_of_le_one_left (by norm_num) hcost
   norm_num at hab
 
+
+noncomputable def facInv (j : ℕ) : ℂ := (j.factorial : ℂ)⁻¹
+
+private theorem facInv_entire : EntireSeq facInv := by
+  intro z
+  apply Summable.of_norm
+  simpa [facInv,norm_mul,norm_inv,norm_pow,div_eq_mul_inv,mul_comm] using
+    Real.summable_pow_div_factorial ‖z‖
+
+private theorem factorial_tail (a : ℕ → ℂ) (ha : ∀ i, a i ≠ 0 → a i = facInv i)
+    (R : ℝ) (hR : 0 < R) : ∃ K : ℕ, ∀ B d : ℕ, a B ≠ 0 → K < d →
+        ‖shifted a B d‖ * R^d ≤ 1/2 := by
+  have ht : Tendsto (fun j => ‖comparison facInv j‖ * R^j) atTop (nhds 0) := by
+    simpa [norm_mul,norm_pow,Complex.norm_real,abs_of_pos hR,Real.norm_eq_abs] using
+      (comparison_entire facInv_entire (R : ℂ)).tendsto_atTop_zero.norm
+  obtain ⟨K,hK⟩ := eventually_atTop.1 (ht.eventually (gt_mem_nhds (by norm_num : (0:ℝ)<1/2)))
+  refine ⟨K,?_⟩
+  intro B d hB hd
+  apply le_trans _ (hK d hd.le).le
+  apply mul_le_mul_of_nonneg_right _ (pow_nonneg hR.le _)
+  by_cases hz : a (B+d) = 0
+  · simp [shifted,hz]
+  have hh : (B.factorial : ℝ) * d.factorial ≤ (B+d).factorial := by
+    exact_mod_cast Nat.le_of_dvd (Nat.factorial_pos _) (Nat.factorial_mul_factorial_dvd_factorial_add B d)
+  rw [shifted,ha _ hz,ha _ hB,comparison]
+  simp only [facInv,norm_div,norm_mul,norm_inv,Complex.norm_natCast,div_inv_eq_mul]
+  have hp : (0 : ℝ) < d.factorial := by exact_mod_cast Nat.factorial_pos d
+  have hq : (0 : ℝ) < (B+d).factorial := by exact_mod_cast Nat.factorial_pos (B+d)
+  rw [mul_assoc,mul_comm _ (d : ℝ)]
+  apply mul_le_mul_of_nonneg_left _ (Nat.cast_nonneg _)
+  rw [← div_eq_inv_mul,div_le_iff₀ hq,← div_eq_inv_mul,le_div_iff₀ hp]
+  exact hh
+
+/-- A genuine Fabry input defeating the universal fixed-width test proposal. -/
+theorem factorial_countermodel :
+    ∃ (n : ℕ → ℕ) (a : ℕ → ℂ), Gaps n ∧ EntireSeq a ∧
+      (∀ j, a j ≠ 0 ↔ j ∈ Set.range n) ∧ ¬ SignedTests n a := by
+  classical
+  let n := fun k : ℕ => 4^k
+  let a := fun j => if j ∈ Set.range n then facInv j else 0
+  have hg : ∀ k, n (k+1) = 4 * n k := fun k => pow_succ' _ _
+  have hn : StrictMono n := strictMono_nat_of_lt_succ fun k => by
+    have hpos : 0 < n k := by unfold n; positivity
+    rw [hg]
+    omega
+  have ha : ∀ j, a j ≠ 0 ↔ j ∈ Set.range n := by
+    intro j
+    have hne : facInv j ≠ 0 := inv_ne_zero (by exact_mod_cast (Nat.factorial_pos j).ne')
+    simp [a,hne]
+  have hs : Separated a := by
+    intro i j hi hj hij
+    obtain ⟨k,rfl⟩ := (ha i).mp hi
+    obtain ⟨l,rfl⟩ := (ha j).mp hj
+    rw [← hg]
+    exact hn.monotone (hn.lt_iff_lt.mp hij)
+  refine ⟨n,a,⟨hn,?_⟩,?_,ha,fixed_width_obstruction hn hg ha hs
+    (factorial_tail a (fun i hi => ite_eq_left ((ha i).mp hi)))⟩
+  · have hl : ∀ k, k*k ≤ n k := by
+      intro k
+      induction k with
+      | zero => simp
+      | succ k ih =>
+        rw [hg]
+        by_cases h : k = 0
+        · subst k; norm_num [n]
+        nlinarith [show 1 ≤ k by omega]
+    refine tendsto_atTop_mono (f := fun k : ℕ => (k : ℝ)) ?_ tendsto_natCast_atTop_atTop
+    intro k
+    by_cases hk : k = 0
+    · simp [hk]
+    rw [le_div_iff₀ (by positivity : (0 : ℝ) < k)]
+    exact_mod_cast hl k
+  intro z
+  refine Summable.of_norm_bounded (facInv_entire z).norm ?_
+  intro i
+  by_cases hi : i ∈ Set.range n <;> simp [a,hi]
+
 end Charge
+#print axioms FabryTransfer.Charge.factorial_countermodel
 #print axioms FabryTransfer.Charge.infinite_zeros_of_signed_tests
 #print axioms FabryTransfer.Charge.shifted_strip
 #print axioms FabryTransfer.Charge.fixed_width_obstruction
