@@ -55,7 +55,39 @@ $b_1=\cdots=b_r=0$. For every gap wider than the largest filter shift,
 with $k>0$, an opposing predecessor must lie more than $r$ degrees back.
 This is `distant_opposition`.
 
-The cutoff depends on $r$ and the symbol. No estimate yet ties its growth to
-the actual gap lengths. An arbitrarily distant predecessor can still win
-because the earlier coefficient may be much larger. This is the remaining
-quantitative issue for this approach.
+## An explicit cutoff by reflecting two prefixes
+
+Fix a support endpoint $M=n_l$, write $G_M=n_{l+1}-M$, and let $p_D$ be the leading coefficient. Define
+
+$$B_M(d)=\frac{\sum_{i=0}^M a_i h_{M+D+d-i}}{a_M p_D},\qquad
+R(M,N)=\sum_{j<N}\frac{a_j}{a_N}B_M(N-j).$$
+
+The coefficient row gives $B_M(0)=M$ if $G_M>D$, and $B_M(d)=0$ for
+$0<d<G_M-D$. Including the endpoint $j=N$ makes the double sum symmetric
+in $M,N$. Consequently, whenever both gaps exceed $D$,
+
+$$R(M,N)-R(N,M)=N-M.$$
+
+Each side only uses distances at least the opposite gap minus $D$. This equality
+needs no convergence or relative gap-size assumption. In particular, if
+$G_N>D+M$, then $R(N,M)=0$ exactly.
+
+Choose $G_M>D+r$. At every later $N=n_k$ with $G_N>D+M$, one of the $k$
+earlier support indices $j$ satisfies $N-n_j>r$ and
+
+$$\operatorname{Re}\left(\frac{a_{n_j}}{a_N}B_M(N-n_j)\right)\ge\frac{N-M}{k}.$$
+
+The same prefix works for all these cuts. They occur cofinally and the lower
+bound diverges. This replaces a cutoff depending on the unknown multiplier
+by $D+M$ computed from the support once $D$ is fixed. The size of $M$ still
+depends on where a sufficiently long gap first occurs.
+
+The control `delay_one` explains why using the coefficient identity matters.
+A finite edit can give an entire nonpolynomial sequence an arbitrarily long
+constant prefix. Then every filter confined to that prefix which annihilates
+distance one also annihilates distance zero. This example concerns arbitrary
+entire multipliers only.
+
+The exclusion required by #517 remains open in this branch. The ratio
+$a_{n_j}/a_N$ can be large, and an upper bound for the normalized sum
+does not follow from convergence alone.

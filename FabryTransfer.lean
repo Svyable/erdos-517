@@ -1032,7 +1032,119 @@ theorem one_sided_exact {n : ℕ → ℕ} (hn : StrictMono n) {a h : ℕ → ℂ
     omega
   rwa [hz,sub_zero] at he
 
+private theorem response_lt {n : ℕ → ℕ} (hn : StrictMono n) {a h : ℕ → ℂ} {P : ℂ[X]}
+    (ha : ∀ j, a j ≠ 0 ↔ j ∈ Set.range n) (hr : Relation517 a P h) (hP : P ≠ 0)
+    {l k : ℕ} (hk : 0 < k) (B : ℝ) (hB : 0 < B)
+    (hne : ¬ ∃ i < k, n (l+1)-n l ≤ P.natDegree + (n k-n i) ∧
+      B ≤ (a (n i) / a (n k) * prefixProbe a h P (n l) (n k-n i)).re) :
+    (response a h P (n l) (n k)).re < k * B := by
+  let v := fun j => a j / a (n k) * prefixProbe a h P (n l) (n k-j)
+  have hsub : (range k).image n ⊆ range (n k) := by
+    intro i hi
+    obtain ⟨j,hj,rfl⟩ := Finset.mem_image.mp hi
+    exact Finset.mem_range.mpr (hn (Finset.mem_range.mp hj))
+  have hsum : ∑ i ∈ (range k).image n, v i = ∑ i ∈ range (n k), v i := by
+    refine Finset.sum_subset hsub ?_
+    intro i hi hi'
+    have hzero : a i = 0 := by
+      by_contra hh
+      obtain ⟨j,rfl⟩ := (ha _).mp hh
+      exact hi' (Finset.mem_image.mpr ⟨j,Finset.mem_range.mpr
+        (hn.lt_iff_lt.mp (Finset.mem_range.mp hi)),rfl⟩)
+    simp [v,hzero]
+  rw [Finset.sum_image hn.injective.injOn] at hsum
+  change (∑ i ∈ range (n k), v i).re < _
+  rw [← hsum,Complex.re_sum]
+  have hlt : (∑ i ∈ range k, (v (n i)).re) < ∑ _i ∈ range k, B := by
+    apply Finset.sum_lt_sum_of_nonempty ⟨0,Finset.mem_range.mpr hk⟩
+    intro i hi
+    have hik := Finset.mem_range.mp hi
+    by_cases hfar : n (l+1)-n l ≤ P.natDegree+(n k-n i)
+    · exact lt_of_not_ge fun he => hne ⟨i,hik,hfar,he⟩
+    have hpos := hn hik
+    unfold v
+    rw [probe_profile hn ha hP hr (lt_of_not_ge hfar),
+      ite_eq_right (show n k-n i ≠ 0 by omega),mul_zero,Complex.zero_re]
+    exact hB
+  simpa only [Finset.sum_const,Finset.card_range,nsmul_eq_mul] using hlt
+
+/-- The factor grows like n_k / k. The cutoff depends only on the earlier
+support endpoint and the degree. No upper bound on the multiplier is needed. -/
+theorem explicit_escape {n : ℕ → ℕ} (hn : StrictMono n) {a h : ℕ → ℂ} {P : ℂ[X]}
+    (ha : ∀ j, a j ≠ 0 ↔ j ∈ Set.range n) (hP : P ≠ 0)
+    (hr : Relation517 a P h) {l k : ℕ} (hlk : l < k)
+    (hl : P.natDegree < n (l+1)-n l) (hk : P.natDegree + n l < n (k+1)-n k) :
+    ∃ i < k, n (l+1)-n l ≤ P.natDegree + (n k-n i) ∧
+      ((n k : ℝ) - n l) / k ≤
+        (a (n i) / a (n k) * prefixProbe a h P (n l) (n k-n i)).re := by
+  have hpos : 0 < k := by omega
+  have hk' : 0 < (k : ℝ) := by exact_mod_cast hpos
+  have hlt : (n l : ℝ) < n k := by exact_mod_cast hn hlk
+  by_contra hbad
+  have h := response_lt hn ha hr hP (l := l) hpos _ (div_pos (sub_pos.mpr hlt) hk') hbad
+  rw [one_sided_exact hn ha hP hr hl hk,Complex.sub_re,Complex.natCast_re,Complex.natCast_re,
+    mul_comm (k : ℝ),div_mul_cancel₀ _ hk'.ne'] at h
+  exact lt_irrefl _ h
+
+/-- For one fixed earlier prefix, the required signed response diverges
+along all sufficiently wide later gaps, which occur cofinally. -/
+theorem unbounded_escape {n : ℕ → ℕ} (hn : Gaps n) {a h : ℕ → ℂ} {P : ℂ[X]}
+    (ha : ∀ j, a j ≠ 0 ↔ j ∈ Set.range n) (hP : P ≠ 0)
+    (hr : Relation517 a P h) (r : ℕ) :
+    ∃ l, P.natDegree + r < n (l+1)-n l ∧
+      ∀ B : ℝ, ∃ᶠ k in atTop, P.natDegree + n l < n (k+1)-n k ∧
+        ∃ i < k, r < n k-n i ∧
+          B < (a (n i) / a (n k) * prefixProbe a h P (n l) (n k-n i)).re := by
+  obtain ⟨l,hl⟩ := (gaps_unbounded_of_hasFabryGaps hn.1 hn.2 (P.natDegree+r)).exists
+  refine ⟨l,hl,?_⟩
+  intro B
+  have hg := gaps_unbounded_of_hasFabryGaps hn.1 hn.2 (P.natDegree+n l)
+  refine (hg.and_eventually ((eventually_gt_atTop l).and
+    (hn.2.eventually_gt_atTop (B + (n l : ℝ))))).mono ?_
+  rintro k ⟨hk,hlk,hb⟩
+  obtain ⟨i,hi,hfar,he⟩ := explicit_escape hn.1 ha hP hr hlk (by omega) hk
+  refine ⟨hk,i,hi,by omega,lt_of_lt_of_le ?_ he⟩
+  have hk1 : (1 : ℝ) ≤ k := by exact_mod_cast (show 1 ≤ k by omega)
+  have hk0 : (0 : ℝ) < k := by linarith
+  change B + (n l : ℝ) < (n k : ℝ) / k at hb
+  rw [lt_div_iff₀ hk0] at hb ⊢
+  nlinarith [Nat.cast_nonneg (α := ℝ) (n l)]
+
+/-- Entireness and infinite support alone give no uniform shift cutoff even
+for distance one. This test does not assert a Fabry relation for the edited series. -/
+theorem delay_one {h : ℕ → ℂ} (hh : EntireSeq h) (hi : {s | h s ≠ 0}.Infinite)
+    (W : ℕ) : ∃ b : ℕ → ℂ, EntireSeq b ∧ {s | b s ≠ 0}.Infinite ∧
+      (∀ s ≤ W+1, b s = 1) ∧
+      ∀ (S : Finset ℕ) (u : ℕ → ℂ), (∀ s ∈ S, s ≤ W) →
+        (∑ s ∈ S, u s * b (s+1)) = 0 → (∑ s ∈ S, u s * b s) = 0 := by
+  let b := fun s => if s ≤ W+1 then (1 : ℂ) else h s
+  have hb : ∀ s ≤ W+1, b s = 1 := fun _ hs => ite_eq_left hs
+  refine ⟨b,?_,?_,hb,?_⟩
+  · intro z
+    let t := fun j => b j * z ^ j - h j * z ^ j
+    have ht : HasSum t (∑ j ∈ range (W+2), t j) := by
+      apply hasSum_sum_of_ne_finset_zero
+      intro j hj
+      have hlt : ¬ j ≤ W+1 := fun he => hj (Finset.mem_range.mpr (by omega))
+      simp [t,b,hlt]
+    simpa only [t,sub_add_cancel] using ht.summable.add (hh z)
+  · apply hi.mono
+    intro i he
+    change b i ≠ 0
+    by_cases hle : i ≤ W+1
+    · rw [hb i hle]
+      exact one_ne_zero
+    simpa only [b,ite_eq_right hle] using (show h i ≠ 0 from he)
+  intro S u hS hz
+  rw [← hz]
+  exact Finset.sum_congr rfl fun s hs => by
+    have := hS s hs
+    rw [hb s (by omega),hb (s+1) (by omega)]
+
 end FabryTransfer
+#print axioms FabryTransfer.explicit_escape
+#print axioms FabryTransfer.unbounded_escape
+#print axioms FabryTransfer.delay_one
 #print axioms FabryTransfer.two_gap_identity
 #print axioms FabryTransfer.response_tail
 #print axioms FabryTransfer.one_sided_exact
