@@ -1566,17 +1566,154 @@ theorem signed_exclusion (hn : StrictMono n) (ha : ∀ j, a j ≠ 0 ↔ j ∈ Se
       _ ≤ _ := mul_le_of_le_one_left (half_pos hpos).le hcost
   linarith
 
-theorem main_of_signed_tests
-    (tests : ∀ {n : ℕ → ℕ}, Gaps n → ∀ {a : ℕ → ℂ}, EntireSeq a →
-      (∀ j, a j ≠ 0 ↔ j ∈ Set.range n) → SignedTests n a) : Main517 := by
-  apply main_iff_noRelation.mpr
-  intro n hn a he ha P hp h hh
-  exact signed_exclusion hn.1 ha (tests hn he ha) hp hh
+
+theorem infinite_zeros_of_signed_tests {F : ℂ → ℂ} (hn : StrictMono n)
+    (ha : ∀ j, a j ≠ 0 ↔ j ∈ Set.range n)
+    (hf : ∀ z, HasSum (fun j => a j * z ^ j) (F z))
+    (ht : SignedTests n a) : {z | F z = 0}.Infinite := by
+  intro hfin
+  obtain ⟨P,hP,h,hh,hr⟩ := (finite_zeros_iff_relation hf ((ha _).mpr ⟨0,rfl⟩)).mp hfin
+  exact signed_exclusion hn ha ht hP hh hr
+
+/-- A width-dependent comparison. It is only required to pass reflected tests. -/
+noncomputable def shifted (a : ℕ → ℂ) (B d : ℕ) := (d : ℂ) * a (B+d) / a B
+
+def Separated (a : ℕ → ℂ) : Prop :=
+  ∀ i j, a i ≠ 0 → a j ≠ 0 → i < j → 4*i ≤ j
+
+private theorem unique_cell (hs : Separated a) {B i j K : ℕ}
+    (hb : a B ≠ 0) (hm : a M ≠ 0) (hk : a N ≠ 0) (hi : a i ≠ 0)
+    (hj : a j ≠ 0) (ht : a K ≠ 0) (bm : B ≤ M) (bn : B ≤ N)
+    (hG : 0 < G) (hg : G ≤ 3*B) (h₁ : i ∈ nearPart G M)
+    (h₂ : j ∈ farPart G N) (he : K = B+((M-i)+(N-j))) :
+    i = M ∧ j = B := by
+  obtain ⟨him,hmi⟩ := near_mem h₁
+  obtain ⟨hjn,hnj⟩ := far_mem h₂
+  have hj4 := hs j N hj hk (by omega)
+  have hbk : B < K := by omega
+  have him' : i = M := by
+    by_contra hne
+    have hi4 := hs i M hi hm (by omega)
+    have hmb : M = B := by
+      by_contra hh
+      have := hs B M hb hm (by omega)
+      omega
+    by_cases hn : N = B
+    · have := hs B K hb ht hbk
+      omega
+    have hn4 := hs B N hb hk (by omega)
+    have heq : K = N := by
+      rcases lt_trichotomy K N with hl|hl|hl
+      · have := hs K N ht hk hl
+        omega
+      · exact hl
+      · have := hs N K hk ht hl
+        omega
+    have hbj : B < j := by omega
+    have := hs B j hb hj hbj
+    omega
+  refine ⟨him',?_⟩
+  rcases lt_trichotomy K N with hl|hl|hl
+  · have := hs K N ht hk hl
+    omega
+  · omega
+  · have := hs N K hk ht hl
+    omega
+
+theorem shifted_strip (hs : Separated a) {B : ℕ}
+    (hb : a B ≠ 0) (hm : a M ≠ 0) (hk : a N ≠ 0)
+    (bm : B ≤ M) (bn : B ≤ N) (hG : 0 < G) (hg : G ≤ 3*B) :
+    strip a (shifted a B) 0 G M N = a M * a N * ((N : ℂ) - B) := by
+  have vanish : ∀ i ∈ nearPart G M, ∀ j ∈ farPart G N,
+      ¬ (i = M ∧ j = B) → term a (shifted a B) 0 M N i j = 0 := by
+    intro i hi j hj hne
+    by_cases h₁ : a i = 0
+    · simp [term,h₁]
+    by_cases h₂ : a j = 0
+    · simp [term,h₂]
+    have ht : a (B+((M-i)+(N-j))) = 0 := by
+      by_contra hh
+      exact hne (unique_cell hs hb hm hk h₁ h₂ hh bm bn hG hg hi hj rfl)
+    simp [term,shifted,ht]
+  have hmem : M ∈ nearPart G M := by simp [nearPart,hG]
+  unfold strip
+  rw [Finset.sum_eq_single_of_mem M hmem]
+  · by_cases hn : N = B
+    · subst N
+      rw [sub_self,mul_zero]
+      refine Finset.sum_eq_zero fun j hj => vanish M hmem j hj ?_
+      have := (far_mem hj).2
+      omega
+    have := hs B N hb hk (by omega)
+    have hmem' : B ∈ farPart G N :=
+      Finset.mem_filter.mpr ⟨Finset.mem_range.mpr (by omega),by omega⟩
+    rw [Finset.sum_eq_single_of_mem B hmem']
+    · simp only [term,shifted,Nat.sub_self,Nat.zero_add,Nat.add_sub_of_le bn,
+        Nat.cast_sub bn]
+      field_simp
+    intro j hj hne
+    exact vanish M hmem j hj (by simp [hne])
+  intro i hi hne
+  exact Finset.sum_eq_zero fun j hj => vanish i hi j hj (by simp [hne])
+
+/-- Even all signed rows at a common width can have a rapidly decaying
+width-dependent solution. The tail assumption is uniform in the base B. -/
+theorem fixed_width_obstruction (hn : StrictMono n)
+    (hg : ∀ k, n (k+1) = 4 * n k)
+    (ha : ∀ j, a j ≠ 0 ↔ j ∈ Set.range n) (hsep : Separated a)
+    (htail : ∀ R : ℝ, 0 < R → ∃ K : ℕ, ∀ B d : ℕ, a B ≠ 0 → K < d →
+        ‖shifted a B d‖ * R^d ≤ 1/2) : ¬ SignedTests n a := by
+  intro ht
+  obtain ⟨R,hR,hgen⟩ := ht 0
+  obtain ⟨K,hK⟩ := htail R hR
+  obtain ⟨G,L,S,c,hG,hs,hsig,hcost⟩ := hgen K
+  have hex : ∃ l, G ≤ 3 * n l := ⟨G,by have h : G ≤ n G := hn.id_le G; omega⟩
+  let l := Nat.find hex
+  let B := n l
+  have hb : a B ≠ 0 := (ha _).mpr ⟨l,rfl⟩
+  have hgb : G ≤ 3*B := Nat.find_spec hex
+  have hc : ∀ X, Cut n 0 G X → a X ≠ 0 ∧ B ≤ X := by
+    rintro X ⟨k,rfl,hk⟩
+    rw [hg] at hk
+    exact ⟨(ha _).mpr ⟨k,rfl⟩,hn.monotone (Nat.find_min' hex (show G ≤ 3*n k by omega))⟩
+  have he : signal a S c =
+      ∑ d ∈ Finset.Icc G (2*L), loadAt a G S c d * shifted a B d := by
+    unfold signal loadAt
+    simp only [Finset.sum_mul]
+    conv_rhs => rw [Finset.sum_comm]
+    refine Finset.sum_congr rfl fun p hp => ?_
+    obtain ⟨hm,hk,hm',hk'⟩ := hs p hp
+    obtain ⟨h₁,h₂⟩ := hc _ hm
+    obtain ⟨h₃,h₄⟩ := hc _ hk
+    have e₁ := shifted_strip hsep hb h₁ h₃ h₂ h₄ (by omega : 0 < G) hgb
+    have e₂ := shifted_strip hsep hb h₃ h₁ h₄ h₂ (by omega : 0 < G) hgb
+    rw [decompose a _ _ _ _ _ L hm' hk'] at e₁
+    rw [decompose a _ _ _ _ _ L hk' hm'] at e₂
+    simp only [mul_assoc (c p),sub_mul,← Finset.mul_sum,Finset.sum_sub_distrib,e₁,e₂]
+    ring
+  rw [hsig] at he
+  simp only [Nat.zero_add] at hcost
+  have hab : (1 : ℝ) ≤ 1/2 := by
+    calc
+      _ = ‖∑ d ∈ Finset.Icc G (2*L), loadAt a G S c d * shifted a B d‖ := by
+        rw [← he,norm_one]
+      _ ≤ ∑ d ∈ Finset.Icc G (2*L), ‖loadAt a G S c d * shifted a B d‖ :=
+        norm_sum_le _ _
+      _ ≤ (∑ d ∈ Finset.Icc G (2*L), ‖loadAt a G S c d‖ / R^d) * (1/2) := by
+        rw [Finset.sum_mul]
+        refine Finset.sum_le_sum fun d hd => ?_
+        have hgd := (Finset.mem_Icc.mp hd).1
+        rw [norm_mul,div_mul_eq_mul_div,le_div_iff₀ (by positivity),mul_assoc]
+        exact mul_le_mul_of_nonneg_left (hK B d hb (by omega)) (norm_nonneg _)
+      _ ≤ _ := mul_le_of_le_one_left (by norm_num) hcost
+  norm_num at hab
 
 end Charge
+#print axioms FabryTransfer.Charge.infinite_zeros_of_signed_tests
+#print axioms FabryTransfer.Charge.shifted_strip
+#print axioms FabryTransfer.Charge.fixed_width_obstruction
 #print axioms FabryTransfer.Charge.signed_identity
 #print axioms FabryTransfer.Charge.signed_exclusion
-#print axioms FabryTransfer.Charge.main_of_signed_tests
 #print axioms FabryTransfer.Charge.comparison_entire
 #print axioms FabryTransfer.Charge.comparison_fails
 #print axioms FabryTransfer.Charge.comparison_pays

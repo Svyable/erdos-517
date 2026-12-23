@@ -33,4 +33,14 @@ It suffices, for each degree $D$, to find one fixed $R>0$ and such tests at arbi
 
 $$\sum_{d=G}^{2L}|Y_d|R^{-D-d}\le1.$$
 
-Entire convergence forces $|h_j|R^j\to0$, which would imply $p_D=0$. The open step is constructing these normalized tests for general Fabry support and coefficients. The proof does not assume a bound on the unknown multiplier.
+Entire convergence forces $|h_j|R^j\to0$, which would imply $p_D=0$. This gives a sufficient test for infinite zeros of the input series. Requiring these tests for every Fabry sequence would be too strong.
+
+## Why a single width loses information
+
+Consider the support $n_k=4^k$. At width $G>0$ take the smallest support point $B$ with $3B\ge G$. Put
+$$h^{(G)}_d=d\,a_{B+d}/a_B.$$
+For $P=1$ this gives $T(M,N)=a_M a_N(N-B)$ simultaneously for every eligible pair. Its reflection therefore passes the exact strip test. For a nonzero cell, $i+j+(B+d)=M+N+B$. Separation by factors of four and the strip restrictions force $i=M,j=B$. The proof of this uniqueness is in `shifted_strip`.
+
+The Lean theorem `fixed_width_obstruction` rules out the signed tests under a uniform tail estimate for these comparison sequences. As a written example, take $a_j=1/j!$ on the support and zero elsewhere. Then $|h^{(G)}_d|R^d\le dR^d/d!$ uniformly in $B$, which tends to zero. This example is already in the classical Fejér case. It refutes the universal test strategy only.
+
+A genuine solution of the coefficient recurrence must use the **same** $h$ at all widths, and must satisfy all the original rows. The constructed sequences can vary with $G$.
