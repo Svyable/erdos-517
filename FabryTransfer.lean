@@ -2134,6 +2134,7 @@ private theorem push_row (hp : Pivot a m) {h : ℕ → ℂ} {P : ℂ[X]}
       (fun _ _ _ => by unfold weight; positivity)
     · intro i hi j hj hij
       simp only [Finset.mem_coe,Finset.mem_range] at hi hj
+      change m+k-i = m+k-j at hij
       omega
     intro i hi
     obtain ⟨j,_,rfl⟩ := Finset.mem_image.mp hi
@@ -2167,7 +2168,8 @@ theorem sparse_recovery (hp : Pivot a m) (ha : EntireSeq a) (P : ℂ[X])
   let r : ℝ := 2*R
   have hr : 0 < r := by unfold r; positivity
   have hs : Summable (weight a r) := by
-    simpa [weight,norm_mul,norm_pow,Complex.norm_real,Real.norm_eq_abs,abs_of_pos hr] using
+    unfold weight
+    simpa [norm_mul,norm_pow,Complex.norm_real,Real.norm_eq_abs,abs_of_pos hr] using
       (ha (r : ℂ)).norm
   let A := ∑' i, weight a r i
   have hA : ∀ k, ∑ i ∈ range k, weight a r i ≤ A :=
@@ -2221,14 +2223,14 @@ theorem sparse_recovery (hp : Pivot a m) (ha : EntireSeq a) (P : ℂ[X])
     _ ≤ E * (2^k * 2^C) := mul_le_mul_of_nonneg_left ht' he0.le
     _ = _ := by ring
 
-def Windows (a : ℕ → ℂ) (m : ℕ) (t : ℕ → ℕ) : Prop :=
+def Windows (a : ℕ → ℂ) (m : ℕ) : Prop :=
   ∀ {E : Type} [NormedAddCommGroup E] [NormedSpace ℂ E] [FiniteDimensional ℂ E]
     (L : E →ₗ[ℂ] ℂ[X]) (K : Set E), IsCompact K → (∀ v ∈ K, L v ≠ 0) →
-    ∃ R : ℕ, ∀ (B : ℝ) (N : ℕ), ∃ M : ℕ, ∀ v ∈ K,
+    ∃ R : ℕ, ∀ {t : ℕ → ℕ}, Thin t → ∀ (B : ℝ) (N : ℕ), ∃ M : ℕ, ∀ v ∈ K,
       ∃ k ∈ Finset.Icc N M, t k = t (k+1) ∧ B < ‖quotient a m (L v) k‖ * (R : ℝ)^k
 
-theorem windows_iff (hpiv : Pivot a m) (ha : EntireSeq a) {t : ℕ → ℕ} (ht : Thin t) :
-    Windows a m t ↔ ∀ P : ℂ[X], P ≠ 0 → ¬ EntireSeq (quotient a m P) := by
+theorem windows_iff (hpiv : Pivot a m) (ha : EntireSeq a) :
+    Windows a m ↔ ∀ P : ℂ[X], P ≠ 0 → ¬ EntireSeq (quotient a m P) := by
   constructor
   · intro hw P hp he
     let L : ℂ →ₗ[ℂ] ℂ[X] := LinearMap.toSpanSingleton ℂ ℂ[X] P
@@ -2236,14 +2238,16 @@ theorem windows_iff (hpiv : Pivot a m) (ha : EntireSeq a) {t : ℕ → ℕ} (ht 
     obtain ⟨R,hR⟩ := hw L {1} isCompact_singleton (by simpa only [Set.mem_singleton_iff,
       forall_eq,hL] using hp)
     obtain ⟨B,hB⟩ := (entire_iff _).mp he R
-    obtain ⟨M,hM⟩ := hR B 0
+    have ht : Thin (fun _ => 0) := ⟨monotone_const,fun L => ⟨0,fun k => by simp⟩⟩
+    obtain ⟨M,hM⟩ := hR ht B 0
     obtain ⟨k,_,_,hk⟩ := hM 1 rfl
     rw [hL] at hk
     exact (hB k).not_gt hk
   intro he E _ _ _ L K hK hL
   obtain ⟨r,hr⟩ := common_radius a m L
   let R := 2*(r+1)
-  refine ⟨R,fun B N => ?_⟩
+  refine ⟨R,?_⟩
+  intro t ht B N
   let w := fun k (v : E) => ‖quotient a m (L v) k‖ * (R : ℝ)^k
   let O := fun k => {v : E | (N ≤ k ∧ t k = t (k+1)) ∧ B < w k v}
   have ho : ∀ k, IsOpen (O k) := by
@@ -2277,7 +2281,7 @@ theorem windows_iff (hpiv : Pivot a m) (ha : EntireSeq a) {t : ℕ → ℕ} (ht 
 
 def GapWindows : Prop :=
   ∀ {n : ℕ → ℕ}, Gaps n → ∀ {a : ℕ → ℂ}, EntireSeq a →
-    (∀ j, a j ≠ 0 ↔ j ∈ Set.range n) → ∀ {t : ℕ → ℕ}, Thin t → Windows a (n 0) t
+    (∀ j, a j ≠ 0 ↔ j ∈ Set.range n) → Windows a (n 0)
 
 theorem main_iff_windows : Main517 ↔ GapWindows := by
   rw [main_iff_noRelation]
@@ -2289,14 +2293,95 @@ theorem main_iff_windows : Main517 ↔ GapWindows := by
     obtain ⟨k,rfl⟩ := (hb _).mp h
     exact hi.not_ge (hn.1.monotone (Nat.zero_le k))
   constructor
-  · intro H n hn b he hb t ht
-    rw [windows_iff (pivot hn hb) he ht]
+  · intro H n hn b he hb
+    rw [windows_iff (pivot hn hb) he]
     intro P hp hh
     exact H hn he hb hp hh ((relation_iff_quotient (pivot hn hb) P _).mpr rfl)
   intro H n hn b he hb P hp h hh hr
   rw [(relation_iff_quotient (pivot hn hb) P h).mp hr] at hh
-  have ht : Thin (fun _ => 0) := ⟨monotone_const,fun L => ⟨0,fun k => by simp⟩⟩
-  exact (windows_iff (pivot hn hb) he ht).mp (H hn he hb ht) P hp hh
+  exact (windows_iff (pivot hn hb) he).mp (H hn he hb) P hp hh
+
+
+/-- The rank of the Fabry support and all its fixed thickenings cost o(k). -/
+theorem mask {n : ℕ → ℕ} (hn : Gaps n) (m D : ℕ) :
+    ∃ t, Thin t ∧ ∀ k, D ≤ k → t k = t (k+1) →
+      ∀ i, n i + D < m+k ∨ m+k+D < n i := by
+  classical
+  induction D with
+  | zero =>
+    have ex : ∀ k, ∃ i, m+k ≤ n i := fun k => ⟨m+k,hn.1.id_le _⟩
+    let t := fun k => Nat.find (ex k)
+    have spec : ∀ k, m+k ≤ n (t k) := fun k => Nat.find_spec (ex k)
+    have hmin : ∀ k i, m+k ≤ n i → t k ≤ i :=
+      fun k i hi => Nat.find_min' (ex k) hi
+    refine ⟨t,⟨fun i j hij => hmin i _ (le_trans (by omega) (spec j)),?_⟩,?_⟩
+    · intro L
+      obtain ⟨N,hN⟩ := eventually_atTop.1 (hn.2.eventually_ge_atTop (L : ℝ))
+      refine ⟨L*(N+1)+m,fun k => ?_⟩
+      by_cases h : t (k+1) ≤ N+1
+      · have := Nat.mul_le_mul_left L h
+        omega
+      let j := t (k+1)-1
+      have hj : 0 < j := by unfold j; omega
+      have hj' := (le_div_iff₀ (by exact_mod_cast hj : (0 : ℝ) < j)).mp (hN j (by unfold j; omega))
+      have hle : L*j ≤ n j := by exact_mod_cast hj'
+      have hlt : n j < m+(k+1) := by
+        by_contra! hh
+        have := hmin (k+1) j hh
+        unfold j at this
+        omega
+      rw [show t (k+1) = j+1 by unfold j; omega,Nat.mul_add,Nat.mul_one]
+      have := Nat.mul_le_mul_left L (Nat.succ_pos N)
+      rw [Nat.mul_one] at this
+      omega
+    intro k _ he i
+    by_contra! hc
+    have hi := hn.1.monotone (hmin k i (by omega))
+    rw [he] at hi
+    have := spec (k+1)
+    omega
+  | succ D ih =>
+    obtain ⟨t,ht,hs⟩ := ih
+    let u := fun k => t (k-1) + t k + t (k+1)
+    refine ⟨u,⟨fun i j hij => Nat.add_le_add (Nat.add_le_add
+      (ht.1 (Nat.sub_le_sub_right hij 1)) (ht.1 hij)) (ht.1 (by omega)),?_⟩,?_⟩
+    · intro L
+      obtain ⟨C,hC⟩ := ht.2 (3*L)
+      refine ⟨C+1,fun k => ?_⟩
+      have hu : u (k+1) ≤ 3*t (k+1+1) := by
+        unfold u
+        have := ht.1 (show k+1-1 ≤ k+1+1 by omega)
+        have := ht.1 (show k+1 ≤ k+1+1 by omega)
+        omega
+      have hh := Nat.mul_le_mul_left L hu
+      rw [← Nat.mul_assoc,Nat.mul_comm L 3] at hh
+      have := hC (k+1)
+      omega
+    intro k hk he i
+    unfold u at he
+    rw [Nat.add_sub_cancel] at he
+    have := ht.1 (show k-1 ≤ k by omega)
+    have := ht.1 (show k ≤ k+1 by omega)
+    have := ht.1 (show k+1 ≤ k+1+1 by omega)
+    have h₁ := hs (k-1) (by omega) (by rw [Nat.sub_add_cancel (by omega : 1 ≤ k)]; omega) i
+    have h₂ := hs k (by omega) (by omega) i
+    have h₃ := hs (k+1) (by omega) (by omega) i
+    omega
+
+/-- The same radius works at every depth in the gaps. -/
+theorem deep_windows {n : ℕ → ℕ} (hn : Gaps n) (hw : Windows a m)
+    (L : V →ₗ[ℂ] ℂ[X]) {K : Set V} (hK : IsCompact K) (hl : ∀ v ∈ K, L v ≠ 0) :
+    ∃ R : ℕ, ∀ (D N : ℕ) (B : ℝ), ∃ M : ℕ, ∀ v ∈ K,
+      ∃ k ∈ Finset.Icc N M, (∀ i, n i + D < m+k ∨ m+k+D < n i) ∧
+        B < ‖quotient a m (L v) k‖ * (R : ℝ)^k := by
+  obtain ⟨R,hR⟩ := hw L K hK hl
+  refine ⟨R,fun D N B => ?_⟩
+  obtain ⟨t,ht,hgap⟩ := mask hn m D
+  obtain ⟨M,hM⟩ := hR ht B (max N D)
+  refine ⟨M,fun v hv => ?_⟩
+  obtain ⟨k,hk,he,hb⟩ := hM v hv
+  obtain ⟨hk₁,hk₂⟩ := Finset.mem_Icc.mp hk
+  exact ⟨k,Finset.mem_Icc.mpr ⟨by omega,hk₂⟩,hgap k (by omega) he,hb⟩
 
 end Spine
 
@@ -2307,6 +2392,8 @@ end Spine
 #print axioms FabryTransfer.Spine.windows_iff
 #print axioms FabryTransfer.Spine.main_iff_windows
 #print axioms FabryTransfer.Spine.sparse_recovery
+#print axioms FabryTransfer.Spine.mask
+#print axioms FabryTransfer.Spine.deep_windows
 end FabryTransfer
 #print axioms FabryTransfer.Charge.strip_identity
 #print axioms FabryTransfer.Charge.unique_charge
