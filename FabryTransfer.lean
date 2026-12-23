@@ -2589,7 +2589,7 @@ def Split (a h : ℕ → ℂ) (N j i : ℕ) : Prop :=
 variable {a h : ℕ → ℂ} {P : ℂ[X]} {T W N j k i m : ℕ}
 
 theorem split_exists (hr : Relation517 a P h) (hd : P.natDegree < T)
-    (hn : ∀ d, T ≤ d → h d ≠ 0) (hm : a m ≠ 0) (hj : m ≤ j) (hj' : j < N)
+    (hn : h (j-m) ≠ 0) (hm : a m ≠ 0) (hj : m ≤ j) (hj' : j < N)
     (hc : Clear a T j) : ∃ i < N, a i ≠ 0 ∧ Split a h N j i := by
   have hz : ∑ i ∈ range N, cell a h j i = 0 := by
     have he : ∑ i ∈ range (j+1), cell a h j i = Conv a h j := by
@@ -2607,7 +2607,7 @@ theorem split_exists (hr : Relation517 a P h) (hd : P.natDegree < T)
     refine lt_of_lt_of_le ?_ (single_le_sum (f := fun i => ‖cell a h j i‖)
       (fun i _ => norm_nonneg _) (Finset.mem_range.mpr (by omega : m < N)))
     rw [cell,ite_eq_left hj]
-    exact norm_pos_iff.mpr (mul_ne_zero hm (hn _ (hc m hj hm)))
+    exact norm_pos_iff.mpr (mul_ne_zero hm hn)
   obtain ⟨i,hi,hv,hu⟩ := quarter (cell a h j) hz pos
   refine ⟨i,hi,?_,?_,hu⟩
   · intro hh
@@ -2615,7 +2615,9 @@ theorem split_exists (hr : Relation517 a P h) (hd : P.natDegree < T)
   exact lt_of_lt_of_le (norm_pos_iff.mpr hv) (single_le_sum
     (f := fun l => ‖cell a h j l‖) (fun l _ => norm_nonneg _) (Finset.mem_range.mpr (Nat.lt_succ_self i)))
 
-theorem separate (ht : Tilt h T W) (hc : Clear a T j) (hjk : j ≤ k) (hw : W ≤ k-j)
+theorem separate (ht : ∀ x y : ℕ, T ≤ x → x < y →
+    10 * ‖h x‖ * ‖h (y+(k-j))‖ ≤ ‖h y‖ * ‖h (x+(k-j))‖)
+    (hc : Clear a T j) (hjk : j ≤ k)
     (hs : Split a h N j i) (hs' : Split a h N k i) : False := by
   let L := fun b => ∑ l ∈ range (i+1), ‖cell a h b l‖
   let U := fun b => ∑ r ∈ Ico (i+1) N, ‖cell a h b r‖
@@ -2635,7 +2637,7 @@ theorem separate (ht : Tilt h T W) (hc : Clear a T j) (hjk : j ≤ k) (hw : W �
         ite_eq_left (hlj.trans hjk),norm_mul]
       by_cases har : a r = 0
       · simp [har]
-      have hh := ht.2 (j-r) (j-l) (k-j) (hc r hrj har) (by omega) hw
+      have hh := ht (j-r) (j-l) (hc r hrj har) (by omega)
       rw [show j-l+(k-j) = k-l by omega,show j-r+(k-j) = k-r by omega] at hh
       nlinarith only [mul_le_mul_of_nonneg_left hh (mul_nonneg (norm_nonneg (a l)) (norm_nonneg (a r)))]
     rw [show cell a h j r = 0 from ite_eq_right hrj, norm_zero,mul_zero,mul_zero]
@@ -2660,15 +2662,19 @@ private theorem spaced {W x y : ℕ} (he : x % W = y % W) (hxy : x < y) : W ≤ 
   rw [Nat.mul_add,Nat.mul_one] at this
   omega
 
-/-- Every initial segment after a pivot has positive input density.
-    Neither convergence nor a parametrisation of the support is needed. -/
-theorem input_density (hr : Relation517 a P h) (hd : P.natDegree < T)
-    (ht : Tilt h T W) (hw : 0 < W) (hm : a m ≠ 0) (N : ℕ) :
-    N ≤ m + ((range N).filter fun i => a i ≠ 0).card * (T+W) := by
+/-- Count any selected rows. Separation need only hold for differences
+actually seen within a single residue class of the selection. -/
+theorem selected_density (hr : Relation517 a P h) (hd : P.natDegree < T)
+    (hw : 0 < W) (hm : a m ≠ 0) (A : Finset ℕ) (hA : A ⊆ range N)
+    (hp : ∀ j ∈ A, m ≤ j → Clear a T j → h (j-m) ≠ 0)
+    (ht : ∀ j ∈ A, ∀ k ∈ A, j < k → j % W = k % W →
+      ∀ x y : ℕ, T ≤ x → x < y →
+        10 * ‖h x‖ * ‖h (y+(k-j))‖ ≤ ‖h y‖ * ‖h (x+(k-j))‖) :
+    A.card ≤ m + ((range N).filter fun i => a i ≠ 0).card * (T+W) := by
   classical
   let S := (range N).filter fun i => a i ≠ 0
-  let F := (range N).filter fun j => m ≤ j ∧ Clear a T j
-  have sub : range N ⊆ range m ∪ ((S ×ˢ range T).image fun p => p.1+p.2) ∪ F := by
+  let F := A.filter fun j => m ≤ j ∧ Clear a T j
+  have sub : A ⊆ range m ∪ ((S ×ˢ range T).image fun p => p.1+p.2) ∪ F := by
     intro j hj
     by_cases hjm : j < m
     · exact Finset.mem_union_left _ (Finset.mem_union_left _ (Finset.mem_range.mpr hjm))
@@ -2677,20 +2683,20 @@ theorem input_density (hr : Relation517 a P h) (hd : P.natDegree < T)
     unfold Clear at hc
     push Not at hc
     obtain ⟨i,hij,hai,hij'⟩ := hc
-    have hi : i ∈ S := Finset.mem_filter.mpr ⟨Finset.mem_range.mpr (hij.trans_lt (Finset.mem_range.mp hj)),hai⟩
+    have hi : i ∈ S := Finset.mem_filter.mpr ⟨Finset.mem_range.mpr (hij.trans_lt (Finset.mem_range.mp (hA hj))),hai⟩
     exact Finset.mem_union_left _ (Finset.mem_union_right _ (Finset.mem_image.mpr ⟨(i,j-i),
       Finset.mem_product.mpr ⟨hi,Finset.mem_range.mpr hij'⟩,Nat.add_sub_of_le hij⟩))
   have hex : ∀ j ∈ F, ∃ i, i ∈ S ∧ Split a h N j i := by
     intro j hj
     obtain ⟨hj,hjm,hc⟩ := Finset.mem_filter.mp hj
-    obtain ⟨i,hi,hne,hs⟩ := split_exists hr hd ht.1 hm hjm (Finset.mem_range.mp hj) hc
+    obtain ⟨i,hi,hne,hs⟩ := split_exists hr hd (hp j hj hjm hc) hm hjm (Finset.mem_range.mp (hA hj)) hc
     exact ⟨i,Finset.mem_filter.mpr ⟨Finset.mem_range.mpr hi,hne⟩,hs⟩
   choose! f hf hs using hex
   have order : ∀ j ∈ F, ∀ k ∈ F, f j = f k → j % W = k % W → ¬ j < k := by
     intro j hj k hk he he' hjk
     have hsj := hs j hj
     rw [he] at hsj
-    exact separate ht (Finset.mem_filter.mp hj).2.2 hjk.le (spaced he' hjk) hsj (hs k hk)
+    exact separate (ht j (Finset.mem_filter.mp hj).1 k (Finset.mem_filter.mp hk).1 hjk he') (Finset.mem_filter.mp hj).2.2 hjk.le hsj (hs k hk)
   have hcard : F.card ≤ S.card * W := by
     have hu : F.card ≤ (S ×ˢ range W).card := by
       refine card_le_card_of_injOn (fun j => (f j,j % W)) ?_ ?_
@@ -2700,14 +2706,26 @@ theorem input_density (hr : Relation517 a P h) (hd : P.natDegree < T)
       obtain ⟨he₁,he₂⟩ := Prod.mk.inj he
       exact le_antisymm (le_of_not_gt (order k hk j hj he₁.symm he₂.symm))
         (le_of_not_gt (order j hj k hk he₁ he₂))
-    simpa only [card_product,card_range] using hu
-  have hbound := (card_le_card sub).trans ((card_union_le _ _).trans
-    (Nat.add_le_add ((card_union_le _ _).trans
-      (Nat.add_le_add (le_refl _) card_image_le)) hcard))
-  rw [card_range,card_range,card_product,card_range] at hbound
-  change N ≤ m + S.card * (T+W)
+    simpa only [Finset.card_product,Finset.card_range] using hu
+  have hbound := (Finset.card_le_card sub).trans ((Finset.card_union_le _ _).trans
+    (Nat.add_le_add ((Finset.card_union_le _ _).trans
+      (Nat.add_le_add (le_refl _) Finset.card_image_le)) hcard))
+  rw [Finset.card_range,Finset.card_product,Finset.card_range] at hbound
+  change A.card ≤ m + S.card * (T+W)
   rw [Nat.mul_add]
   omega
+
+/-- Every initial segment after a pivot has positive input density.
+    Neither convergence nor a parametrisation of the support is needed. -/
+theorem input_density (hr : Relation517 a P h) (hd : P.natDegree < T)
+    (ht : Tilt h T W) (hw : 0 < W) (hm : a m ≠ 0) (N : ℕ) :
+    N ≤ m + ((range N).filter fun i => a i ≠ 0).card * (T+W) := by
+  have hh := selected_density hr hd hw hm (range N) (N := N) (by exact Finset.Subset.refl _)
+    (by
+      intro j _ hj hc
+      exact ht.1 _ (hc m hj hm))
+    (fun _ _ _ _ hjk he x y hx hy => ht.2 x y _ hx hy (spaced he hjk))
+  rwa [Finset.card_range] at hh
 
 theorem exclude_tilt {n : ℕ → ℕ} (hn : Gaps n)
     (ha : ∀ i, a i ≠ 0 ↔ i ∈ Set.range n)
@@ -2725,11 +2743,52 @@ theorem exclude_tilt {n : ℕ → ℕ} (hn : Gaps n)
     obtain ⟨hi,hne⟩ := Finset.mem_filter.mp hi
     obtain ⟨j,rfl⟩ := (ha i).mp hne
     exact Finset.mem_image.mpr ⟨j,Finset.mem_range.mpr (hn.1.lt_iff_lt.mp (Finset.mem_range.mp hi)),rfl⟩
-  have hc := (card_le_card hs).trans card_image_le
-  rw [card_range] at hc
+  have hc := (Finset.card_le_card hs).trans Finset.card_image_le
+  rw [Finset.card_range] at hc
   have hu := (input_density hr hd ht hw ((ha _).mpr ⟨0,rfl⟩) (n k)).trans
     (Nat.add_le_add (le_refl (n 0)) (Nat.mul_le_mul_right (T+W) hc))
   nlinarith [Nat.mul_le_mul_left (n 0) (show 1 ≤ k from hk)]
+
+
+noncomputable def ratio (h : ℕ → ℂ) (s : ℕ) : ℝ := ‖h (s+1)‖ / ‖h s‖
+
+/-- Only compare one-step ratios. Oscillations inside a window are allowed. -/
+theorem tilt_of_ratios (hn : ∀ d, T ≤ d → h d ≠ 0)
+    (hb : ∀ x d, T ≤ x → W ≤ d → 10 * ratio h (x+d) ≤ ratio h x) :
+    Tilt h T W := by
+  refine ⟨hn,?_⟩
+  intro x y d hx hxy hd
+  have pos : ∀ z, T ≤ z → 0 < ‖h z‖ := fun z hz => norm_pos_iff.mpr (hn z hz)
+  have one : ∀ z, T ≤ z →
+      10 * ‖h z‖ * ‖h (z+1+d)‖ ≤ ‖h (z+1)‖ * ‖h (z+d)‖ := by
+    intro z hz
+    have he := hb z d hz hd
+    unfold ratio at he
+    rw [← mul_div_assoc,div_le_div_iff₀ (pos _ (by omega)) (pos z hz)] at he
+    rw [show z+1+d = z+d+1 by omega]
+    linarith
+  change x+1 ≤ y at hxy
+  induction y, hxy using Nat.le_induction with
+  | base => exact one x hx
+  | succ y hy ih =>
+    have hstep := one y (by omega)
+    have hweak : ‖h y‖ * ‖h (y+1+d)‖ ≤ ‖h (y+1)‖ * ‖h (y+d)‖ := by
+      nlinarith [mul_nonneg (norm_nonneg (h y)) (norm_nonneg (h (y+1+d)))]
+    apply le_of_mul_le_mul_left _ (pos y (by omega))
+    apply le_of_mul_le_mul_left _ (pos (y+d) (by omega))
+    have he := mul_le_mul ih hweak (by positivity) (by positivity)
+    linarith only [he]
+
+/-- At arbitrarily late indices and arbitrarily large separations,
+a putative Fabry multiplier must have a zero or a failure of ratio decay. -/
+theorem escape_ratio {n : ℕ → ℕ} (hn : Gaps n)
+    (ha : ∀ i, a i ≠ 0 ↔ i ∈ Set.range n) (hr : Relation517 a P h)
+    (B : ℕ) :
+    (∃ x ≥ B, h x = 0) ∨ ∃ x ≥ B, ∃ d ≥ B, ratio h x < 10 * ratio h (x+d) := by
+  by_contra! hc
+  apply exclude_tilt hn ha (T := P.natDegree+B+1) (W := B+1) (by omega)
+    (tilt_of_ratios (fun x hx => hc.1 x (by omega))
+      (fun x d hx hd => hc.2 x (by omega) d (by omega))) (by omega) hr
 
 end Balance
 
@@ -2738,6 +2797,9 @@ end Balance
 #print axioms FabryTransfer.Balance.separate
 #print axioms FabryTransfer.Balance.input_density
 #print axioms FabryTransfer.Balance.exclude_tilt
+#print axioms FabryTransfer.Balance.selected_density
+#print axioms FabryTransfer.Balance.tilt_of_ratios
+#print axioms FabryTransfer.Balance.escape_ratio
 end FabryTransfer
 #print axioms FabryTransfer.Charge.strip_identity
 #print axioms FabryTransfer.Charge.unique_charge
