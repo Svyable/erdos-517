@@ -28,7 +28,7 @@ jobs:
           import re
           from pathlib import Path
           out = Path("audit").read_text()
-          for name in ["infinite_symbol", "gap_dual", "main_iff_noRelation", "finite_zeros_iff_relation", "no_polynomial_rhs", "operator_fabry", "operator_rational", "output_gaps", "transfer",
+          for name in ["distant_opposition", "infinite_symbol", "gap_dual", "main_iff_noRelation", "finite_zeros_iff_relation", "no_polynomial_rhs", "operator_fabry", "operator_rational", "output_gaps", "transfer",
                        "rational_target", "dilation"]:
               m = re.search(r"'FabryTransfer\." + name + r"' depends on axioms: \[([^\]]*)\]", out)
               assert m and set(m[1].split(", ")) <= {"propext", "Classical.choice", "Quot.sound"}, name

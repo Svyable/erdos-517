@@ -602,7 +602,7 @@ private theorem zeros_subset {F H : ℂ → ℂ} (hd : Differentiable ℂ F)
     obtain ⟨z,hz⟩ := hne
     have hAF : AnalyticOnNhd ℂ F Set.univ := fun y _ => hd.analyticAt y
     exact hz (hAF.eqOn_zero_of_preconnected_of_frequently_eq_zero
-      isPreconnected_univ (Set.mem_univ x) (analyticOrderAt_eq_top.mp ht).frequently
+      isPreconnected_univ (Set.mem_univ x) ((analyticOrderAt_eq_top.mp ht).filter_mono nhdsWithin_le_nhds).frequently
       (Set.mem_univ z))
   have ho : analyticOrderAt (deriv F) x + 1 = analyticOrderAt F x := by
     simpa only [hx, sub_zero] using hf.analyticOrderAt_deriv_add_one
@@ -830,7 +830,113 @@ theorem gap_dual {n : ℕ → ℕ} (hn : StrictMono n) {a h : ℕ → ℂ} {P : 
     mul_comm (k : ℝ), div_mul_cancel₀ _ (show (k : ℝ) ≠ 0 by positivity)] at hlt
   exact lt_irrefl _ hlt
 
+/-- A nonpolynomial entire series cannot satisfy even an eventual fixed forward recurrence. -/
+theorem no_forward {h : ℕ → ℂ} (hh : EntireSeq h) (hi : {s | h s ≠ 0}.Infinite)
+    (D r : ℕ) (c : Fin r → ℂ) :
+    ¬ ∀ s > D, h s = ∑ i : Fin r, c i * h (s + (i.val + 1)) := by
+  intro hr
+  let R : ℝ := (∑ i, ‖c i‖) + 1
+  have hR : 1 ≤ R := by
+    unfold R
+    exact le_add_of_nonneg_left (Finset.sum_nonneg (fun _ _ => norm_nonneg _))
+  have hp : 0 < R := lt_of_lt_of_le zero_lt_one hR
+  let v := fun j => ‖h j‖ * R ^ j
+  obtain ⟨j,hj,hjD⟩ := hi.exists_gt D
+  have vj : 0 < v j := mul_pos (norm_pos_iff.mpr hj) (pow_pos hp _)
+  have ht : Tendsto v atTop (nhds 0) := by
+    simpa [v,norm_mul,norm_pow,Complex.norm_real,abs_of_pos hp,Real.norm_eq_abs] using
+      (hh (R : ℂ)).tendsto_atTop_zero.norm
+  obtain ⟨N,hN⟩ := eventually_atTop.1 (ht.eventually (gt_mem_nhds vj))
+  have hjN : j < N := lt_of_not_ge fun hle => (lt_irrefl _) (hN j hle)
+  obtain ⟨s,hs,hmax⟩ := Finset.exists_max_image (Finset.Ico (D+1) N) v
+    ⟨j, Finset.mem_Ico.mpr ⟨hjD,hjN⟩⟩
+  have hDs : D < s := (Finset.mem_Ico.mp hs).1
+  have hv := hmax j (Finset.mem_Ico.mpr ⟨hjD,hjN⟩)
+  have hvs : 0 < v s := vj.trans_le hv
+  have hdec : ∀ i : Fin r, ‖h (s+(i.val+1))‖ * R ≤ ‖h s‖ := by
+    intro i
+    have hle : v (s+(i.val+1)) ≤ v s := by
+      by_cases hlt : s+(i.val+1) < N
+      · exact hmax _ (Finset.mem_Ico.mpr ⟨by omega,hlt⟩)
+      exact (hN _ (le_of_not_gt hlt)).le.trans hv
+    apply le_of_mul_le_mul_right _ (pow_pos hp s)
+    rw [mul_assoc,← pow_succ']
+    exact (mul_le_mul_of_nonneg_left
+      (pow_le_pow_right₀ hR (show s+1 ≤ s+(i.val+1) by omega)) (norm_nonneg _)).trans hle
+  have hspos : 0 < ‖h s‖ := pos_of_mul_pos_left hvs (pow_nonneg hp.le _)
+  have hcon : ‖h s‖ * R ≤ (∑ i, ‖c i‖) * ‖h s‖ := by
+    calc
+      _ ≤ (∑ i, ‖c i * h (s+(i.val+1))‖) * R := by
+        apply mul_le_mul_of_nonneg_right _ hp.le
+        exact (congrArg norm (hr s hDs)).le.trans (norm_sum_le _ _)
+      _ ≤ _ := by
+        rw [Finset.sum_mul, Finset.sum_mul]
+        apply Finset.sum_le_sum
+        intro i _
+        rw [norm_mul,mul_assoc]
+        exact mul_le_mul_of_nonneg_left (hdec i) (norm_nonneg _)
+  unfold R at hcon
+  nlinarith
+
+open Submodule LinearMap in
+theorem kill_near {h : ℕ → ℂ} (hh : EntireSeq h) (hi : {s | h s ≠ 0}.Infinite)
+    (D r : ℕ) :
+    ∃ (S : Finset ℕ) (u : ℕ → ℂ), (∀ s ∈ S, D < s) ∧
+      (∑ s ∈ S, u s * h s) ≠ 0 ∧
+      ∀ d : ℕ, 0 < d → d ≤ r → (∑ s ∈ S, u s * h (s+d)) = 0 := by
+  classical
+  let L := fun d : ℕ => Finsupp.linearCombination ℂ
+    (fun s : ℕ => if D < s then h (s+d) else 0)
+  let A := fun i : Fin r => L (i.val+1)
+  have hsep : ¬ (⨅ i, LinearMap.ker (A i)) ≤ LinearMap.ker (L 0) := by
+    intro hle
+    obtain ⟨c,hc⟩ := (mem_span_range_iff_exists_fun ℂ).mp (mem_span_of_iInf_ker_le_ker hle)
+    apply no_forward hh hi D r c
+    intro s hs
+    have he := LinearMap.congr_fun hc (Finsupp.single s 1)
+    simpa [A,L,LinearMap.sum_apply,hs] using he.symm
+  obtain ⟨u,hu,hne⟩ := Set.not_subset.mp (show ¬ (↑(⨅ i, LinearMap.ker (A i)) : Set (ℕ →₀ ℂ)) ⊆
+    ↑(LinearMap.ker (L 0)) from hsep)
+  have he : ∀ d, L d u = ∑ s ∈ u.support.filter (fun s => D < s), u s * h (s+d) := by
+    intro d
+    simp [L,Finsupp.linearCombination_apply,Finsupp.sum,Finset.sum_filter,mul_ite]
+  refine ⟨u.support.filter (fun s => D < s),u,fun s hs => (Finset.mem_filter.mp hs).2,?_,?_⟩
+  · have h0 : L 0 u ≠ 0 := fun e => hne (LinearMap.mem_ker.mpr e)
+    simpa only [he,Nat.add_zero] using h0
+  intro d hd hdr
+  rw [← he]
+  have hz := LinearMap.mem_ker.mp ((Submodule.mem_iInf.mp hu) (⟨d-1,by omega⟩ : Fin r))
+  simpa only [A, Nat.sub_add_cancel hd] using hz
+
+/-- A fixed filter deletes a prescribed neighbourhood simultaneously at all long gaps. -/
+theorem distant_opposition {n : ℕ → ℕ} (hn : Gaps n) {a h : ℕ → ℂ} {P : ℂ[X]}
+    (ha : ∀ j, a j ≠ 0 ↔ j ∈ Set.range n) (hP : P ≠ 0)
+    (hh : EntireSeq h) (hr : Relation517 a P h) (r : ℕ) :
+    ∃ (W : ℕ) (S : Finset ℕ) (u : ℕ → ℂ),
+      (∀ s ∈ S, P.natDegree < s ∧ s ≤ W) ∧
+      (∑ s ∈ S, u s * h s) ≠ 0 ∧
+      (∀ d : ℕ, 0 < d → d ≤ r → (∑ s ∈ S, u s * h (s+d)) = 0) ∧
+      ∀ k : ℕ, 0 < k → W < n (k+1) - n k →
+      ∃ j < k, r < n k - n j ∧
+        ((a (n j) * (∑ s ∈ S, u s * h (n k+s-n j))) /
+          (a (n k) * (∑ s ∈ S, u s * h s))).re ≤ -1 / (k : ℝ) := by
+  obtain ⟨S,u,hS,hu,hzero⟩ := kill_near hh (infinite_symbol hn ha hP hr) P.natDegree r
+  obtain ⟨W,hW⟩ := S.finite_toSet.bddAbove
+  refine ⟨W,S,u,fun s hs => ⟨hS s hs,hW hs⟩,hu,hzero,?_⟩
+  intro k hk hg
+  obtain ⟨j,hj,he⟩ := gap_dual hn.1 ha hr hk S u
+    (fun s hs => ⟨hS s hs,lt_of_le_of_lt (hW hs) hg⟩) hu
+  refine ⟨j,hj,?_,he⟩
+  by_contra! hnear
+  have hlt := hn.1 hj
+  have hz : (∑ s ∈ S, u s * h (n k+s-n j)) = 0 := by
+    simp_rw [show ∀ s, n k+s-n j = s+(n k-n j) from fun s => by omega]
+    exact hzero _ (by omega) hnear
+  rw [hz,mul_zero,zero_div,Complex.zero_re] at he
+  exact (not_lt_of_ge he) (div_neg_of_neg_of_pos (by norm_num) (by positivity))
+
 end FabryTransfer
+#print axioms FabryTransfer.distant_opposition
 #print axioms FabryTransfer.infinite_symbol
 #print axioms FabryTransfer.gap_dual
 #print axioms FabryTransfer.main_iff_noRelation
