@@ -938,7 +938,104 @@ theorem distant_opposition {n : ℕ → ℕ} (hn : Gaps n) {a h : ℕ → ℂ} {
   rw [hz,mul_zero,zero_div,Complex.zero_re] at he
   exact (not_lt_of_ge he) (div_neg_of_neg_of_pos (by norm_num) (by positivity))
 
+/-! ## Reflecting two arbitrary cuts -/
+
+/-- The coefficient read from a prefix, normalized by its final coefficient. -/
+noncomputable def prefixProbe (a h : ℕ → ℂ) (P : ℂ[X]) (N d : ℕ) : ℂ :=
+  (∑ i ∈ range (N+1), a i * h (N + (P.natDegree+d) - i)) /
+    (a N * P.leadingCoeff)
+
+theorem probe_profile {n : ℕ → ℕ} (hn : StrictMono n) {a h : ℕ → ℂ} {P : ℂ[X]}
+    (ha : ∀ j, a j ≠ 0 ↔ j ∈ Set.range n) (hP : P ≠ 0)
+    (hr : Relation517 a P h) {k d : ℕ}
+    (hg : P.natDegree + d < n (k+1)-n k) :
+    prefixProbe a h P (n k) d = if d = 0 then (n k : ℂ) else 0 := by
+  have he := gap_row hn ha hr (Nat.le_add_right P.natDegree d) hg
+  have hne : a (n k) ≠ 0 := (ha _).mpr ⟨k,rfl⟩
+  have hl := Polynomial.leadingCoeff_ne_zero.mpr hP
+  rw [prefixProbe,Finset.sum_range_succ,he,Nat.add_sub_cancel_left,
+    div_eq_iff (mul_ne_zero hne hl)]
+  split
+  · rename_i hd
+    subst d
+    rw [Nat.add_zero,show P.coeff P.natDegree = P.leadingCoeff from rfl]
+    ring
+  · rename_i hd
+    rw [coeff_eq_zero_of_natDegree_lt (show P.natDegree < P.natDegree+d by omega)]
+    ring
+
+/-- Read the first prefix on the positive backward distances in the second. -/
+noncomputable def response (a h : ℕ → ℂ) (P : ℂ[X]) (M N : ℕ) : ℂ :=
+  ∑ j ∈ range N, a j / a N * prefixProbe a h P M (N-j)
+
+theorem reflect_prefix (a h : ℕ → ℂ) (P : ℂ[X]) (M N : ℕ)
+    (hM : a M ≠ 0) (hN : a N ≠ 0) :
+    response a h P M N + prefixProbe a h P M 0 =
+      response a h P N M + prefixProbe a h P N 0 := by
+  have full : ∀ X Y : ℕ, a Y ≠ 0 → response a h P X Y + prefixProbe a h P X 0 =
+      ∑ j ∈ range (Y+1), ∑ i ∈ range (X+1),
+        a j / a Y * (a i * h (X + (P.natDegree + (Y-j)) - i) / (a X * P.leadingCoeff)) := by
+    intro X Y hy
+    have he : response a h P X Y + prefixProbe a h P X 0 =
+        ∑ j ∈ range (Y+1), a j / a Y * prefixProbe a h P X (Y-j) := by
+      rw [Finset.sum_range_succ,div_self hy,one_mul,Nat.sub_self]
+      rfl
+    rw [he]
+    simp only [prefixProbe,Finset.sum_div,Finset.mul_sum]
+  rw [full M N hN, full N M hM, Finset.sum_comm]
+  refine Finset.sum_congr rfl fun i hi => Finset.sum_congr rfl fun j hj => ?_
+  have h₁ := Finset.mem_range.mp hi
+  have h₂ := Finset.mem_range.mp hj
+  rw [show M + (P.natDegree + (N-j)) - i = N + (P.natDegree + (M-i)) - j by omega]
+  simp only [div_eq_mul_inv,mul_inv_rev]
+  ring
+
+/-- No relative-size assumption on the two gaps, and no analytic growth premise. -/
+theorem two_gap_identity {n : ℕ → ℕ} (hn : StrictMono n) {a h : ℕ → ℂ} {P : ℂ[X]}
+    (ha : ∀ j, a j ≠ 0 ↔ j ∈ Set.range n) (hP : P ≠ 0)
+    (hr : Relation517 a P h) {l k : ℕ}
+    (hl : P.natDegree < n (l+1)-n l) (hk : P.natDegree < n (k+1)-n k) :
+    response a h P (n l) (n k) - response a h P (n k) (n l) =
+      (n k : ℂ) - (n l : ℂ) := by
+  have he := reflect_prefix a h P (n l) (n k) ((ha _).mpr ⟨l,rfl⟩) ((ha _).mpr ⟨k,rfl⟩)
+  rw [probe_profile hn ha hP hr (k := l) (d := 0) hl,
+    probe_profile hn ha hP hr (k := k) (d := 0) hk] at he
+  simp only [↓reduceIte] at he
+  linear_combination he
+
+/-- Only distances reaching the opposite gap, minus the polynomial degree, contribute. -/
+theorem response_tail {n : ℕ → ℕ} (hn : StrictMono n) {a h : ℕ → ℂ} {P : ℂ[X]}
+    (ha : ∀ j, a j ≠ 0 ↔ j ∈ Set.range n) (hP : P ≠ 0)
+    (hr : Relation517 a P h) (l : ℕ) (N : ℕ) :
+    response a h P (n l) N =
+      ∑ j ∈ (range N).filter (fun j => n (l+1)-n l ≤ P.natDegree+(N-j)),
+        a j / a N * prefixProbe a h P (n l) (N-j) := by
+  symm
+  refine Finset.sum_subset (Finset.filter_subset _ _) ?_
+  intro j hj ho
+  have hlt := Finset.mem_range.mp hj
+  have hg : P.natDegree+(N-j) < n (l+1)-n l :=
+    lt_of_not_ge fun he => ho (Finset.mem_filter.mpr ⟨hj,he⟩)
+  rw [probe_profile hn ha hP hr hg,ite_eq_right (show N-j ≠ 0 by omega),mul_zero]
+
+theorem one_sided_exact {n : ℕ → ℕ} (hn : StrictMono n) {a h : ℕ → ℂ} {P : ℂ[X]}
+    (ha : ∀ j, a j ≠ 0 ↔ j ∈ Set.range n) (hP : P ≠ 0)
+    (hr : Relation517 a P h) {l k : ℕ}
+    (hl : P.natDegree < n (l+1)-n l) (hk : P.natDegree + n l < n (k+1)-n k) :
+    response a h P (n l) (n k) = (n k : ℂ) - (n l : ℂ) := by
+  have he := two_gap_identity hn ha hP hr hl (show P.natDegree < n (k+1)-n k by omega)
+  have hz : response a h P (n k) (n l) = 0 := by
+    rw [response_tail hn ha hP hr]
+    apply Finset.sum_eq_zero
+    intro j hj
+    have := (Finset.mem_filter.mp hj).2
+    omega
+  rwa [hz,sub_zero] at he
+
 end FabryTransfer
+#print axioms FabryTransfer.two_gap_identity
+#print axioms FabryTransfer.response_tail
+#print axioms FabryTransfer.one_sided_exact
 #print axioms FabryTransfer.distant_opposition
 #print axioms FabryTransfer.infinite_symbol
 #print axioms FabryTransfer.gap_dual
