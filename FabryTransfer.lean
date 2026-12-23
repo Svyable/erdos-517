@@ -2076,6 +2076,7 @@ noncomputable def boundedRows (a : ℕ → ℂ) (m : ℕ) (L : V →ₗ[ℂ] ℂ
     simp only [quotient,map_smul,norm_smul,mul_assoc]
     exact mul_le_mul_of_nonneg_left (hB k) (norm_nonneg c)
 
+omit [FiniteDimensional ℂ V] in
 private theorem down (L : V →ₗ[ℂ] ℂ[X]) {r s : ℕ} (hrs : r ≤ s) :
     boundedRows a m L s ≤ boundedRows a m L r := by
   rintro v ⟨B,hB⟩
@@ -2099,14 +2100,135 @@ theorem common_radius (a : ℕ → ℂ) (m : ℕ) (L : V →ₗ[ℂ] ℂ[X]) :
     exact Nat.find_min' hex ⟨max R s,rfl⟩
   exact down L (le_max_right R s) (show v ∈ U (max R s) by rwa [he])
 
-def Windows (a : ℕ → ℂ) (m : ℕ) : Prop :=
+
+/-- A nondecreasing count of discarded indices. Its increases may be clustered. -/
+def Thin (t : ℕ → ℕ) : Prop :=
+  Monotone t ∧ ∀ L : ℕ, ∃ C : ℕ, ∀ k, L * t (k+1) ≤ k+C
+
+private theorem rhs_entire (ha : EntireSeq a) (P : ℂ[X]) :
+    EntireSeq (Conv (fun i => a i * i) P.coeff) := by
+  intro z
+  have hp : HasSum (fun i => P.coeff i * z ^ i) (P.eval z) := by
+    rw [Polynomial.eval_eq_sum_range]
+    apply hasSum_sum_of_ne_finset_zero
+    intro i hi
+    rw [coeff_eq_zero_of_natDegree_lt (show P.natDegree < i by
+      simp only [Finset.mem_range] at hi; omega), zero_mul]
+  exact (cauchy517 (a := Charge.comparison a) (Charge.comparison_entire ha z).hasSum hp).summable
+
+open Charge in
+private theorem push_row (hp : Pivot a m) {h : ℕ → ℂ} {P : ℂ[X]}
+    (hr : Relation517 a P h) {r : ℝ} (hr0 : 0 < r)
+    {A B U : ℝ} (hu : 0 ≤ U) (k : ℕ)
+    (ha : ∑ j ∈ range (m+k+1), weight a r j ≤ A)
+    (hb : weight (Conv (fun i => a i * i) P.coeff) r (m+k) ≤ B)
+    (hi : ∀ i < k, weight h r i ≤ U) :
+    weight a r m * weight h r k ≤ B + A * U := by
+  have he := hr (m+k)
+  rw [split hp] at he
+  have hs : a m * h k = Conv (fun i => a i * i) P.coeff (m+k) -
+      ∑ i ∈ range k, a (m+k-i) * h i := by rw [he,add_sub_cancel_left]
+  have ht : (∑ i ∈ range k, weight a r (m+k-i)) ≤ A := by
+    refine le_trans ?_ ha
+    refine Finset.sum_le_sum_of_injOn (fun i => m+k-i) ?_ ?_ (fun _ _ => le_rfl)
+      (fun _ _ _ => by unfold weight; positivity)
+    · intro i hi j hj hij
+      simp only [Finset.mem_coe,Finset.mem_range] at hi hj
+      omega
+    intro i hi
+    obtain ⟨j,_,rfl⟩ := Finset.mem_image.mp hi
+    exact Finset.mem_range.mpr (by omega)
+  calc
+    _ = ‖a m * h k‖ * r^(m+k) := by unfold weight; rw [norm_mul,pow_add]; ring
+    _ ≤ B + (∑ i ∈ range k, ‖a (m+k-i) * h i‖) * r^(m+k) := by
+      rw [hs]
+      refine le_trans (mul_le_mul_of_nonneg_right ((norm_sub_le _ _).trans
+        (add_le_add le_rfl (norm_sum_le _ _))) (by positivity : 0 ≤ r^(m+k))) ?_
+      rw [add_mul]
+      exact add_le_add hb le_rfl
+    _ ≤ B + A * U := by
+      apply add_le_add le_rfl
+      refine le_trans ?_ (mul_le_mul_of_nonneg_right ht hu)
+      rw [Finset.sum_mul, Finset.sum_mul]
+      refine Finset.sum_le_sum fun i hi' => ?_
+      have hik := Finset.mem_range.mp hi'
+      refine le_trans ?_ (mul_le_mul_of_nonneg_left (hi i hik)
+        (by unfold weight; positivity : 0 ≤ weight a r (m+k-i)))
+      unfold weight
+      rw [norm_mul,show r^(m+k) = r^(m+k-i) * r^i by rw [← pow_add,Nat.sub_add_cancel (by omega)]]
+      exact le_of_eq (by ring)
+
+open Charge in
+theorem sparse_recovery (hp : Pivot a m) (ha : EntireSeq a) (P : ℂ[X])
+    {t : ℕ → ℕ} (ht : Thin t) {R : ℕ} (hR : 0 < R)
+    (hg : ∃ B : ℝ, ∀ k, t k = t (k+1) → weight (quotient a m P) (2*R) k ≤ B) :
+    ∃ B : ℝ, ∀ k, weight (quotient a m P) R k ≤ B := by
+  let h := quotient a m P
+  let r : ℝ := 2*R
+  have hr : 0 < r := by unfold r; positivity
+  have hs : Summable (weight a r) := by
+    simpa [weight,norm_mul,norm_pow,Complex.norm_real,Real.norm_eq_abs,abs_of_pos hr] using
+      (ha (r : ℂ)).norm
+  let A := ∑' i, weight a r i
+  have hA : ∀ k, ∑ i ∈ range k, weight a r i ≤ A :=
+    fun k => hs.sum_le_tsum _ (fun i _ => by unfold weight; positivity)
+  obtain ⟨B,hB⟩ := (entire_iff _).mp (rhs_entire ha P) (2*R)
+  obtain ⟨D,hD⟩ := hg
+  let E := max 1 (max B D)
+  have he : 1 ≤ E := le_max_left _ _
+  have he0 : 0 < E := by linarith
+  have hb : B ≤ E := le_max_of_le_right (le_max_left _ _)
+  have hd : D ≤ E := le_max_of_le_right (le_max_right _ _)
+  let K := max 1 ((1+A) / weight a r m)
+  have hk : 1 ≤ K := le_max_left _ _
+  have hw : 0 < weight a r m := mul_pos (norm_pos_iff.mpr hp.1) (pow_pos hr _)
+  have hk' : 1+A ≤ K * weight a r m := (div_le_iff₀ hw).mp (le_max_right _ _)
+  have bound : ∀ k, weight h r k ≤ E * K ^ t (k+1) := by
+    intro k
+    induction k using Nat.strong_induction_on with
+    | h k ih =>
+      by_cases hz : t k = t (k+1)
+      · exact (hD k hz).trans (hd.trans (le_mul_of_one_le_right he0.le (one_le_pow₀ hk)))
+      let U := E * K ^ t k
+      have heu : E ≤ U := le_mul_of_one_le_right he0.le (one_le_pow₀ hk)
+      have hu := he0.le.trans heu
+      have hstep : t k+1 ≤ t (k+1) := Nat.succ_le_of_lt ((ht.1 (Nat.le_succ _)).lt_of_ne hz)
+      refine le_trans ?_ (mul_le_mul_of_nonneg_left (pow_le_pow_right₀ hk hstep) he0.le)
+      rw [pow_succ,← mul_assoc]
+      apply le_of_mul_le_mul_left _ hw
+      have hc : Relation517 a P h := (relation_iff_quotient hp P h).mpr rfl
+      refine le_trans (push_row hp hc hr hu k (hA _) (B := B) ?_ ?_) ?_
+      · simpa only [weight,r,Nat.cast_mul,Nat.cast_ofNat] using hB (m+k)
+      · intro i hi
+        exact (ih i hi).trans (mul_le_mul_of_nonneg_left
+          (pow_le_pow_right₀ hk (ht.1 hi)) he0.le)
+      calc
+        _ ≤ U + A * U := add_le_add (hb.trans heu) le_rfl
+        _ = (1+A)*U := by ring
+        _ ≤ K * weight a r m * U := mul_le_mul_of_nonneg_right hk' hu
+        _ = weight a r m * (E * K ^ t k * K) := by unfold U; ring
+  obtain ⟨L,hL⟩ := pow_unbounded_of_one_lt K (by norm_num : (1 : ℝ) < 2)
+  obtain ⟨C,hC⟩ := ht.2 L
+  refine ⟨E * 2^C,fun k => ?_⟩
+  have ht' : K ^ t (k+1) ≤ (2 : ℝ)^k * 2^C := by
+    rw [← pow_add]
+    exact (pow_le_pow_left₀ (by linarith : 0 ≤ K) hL.le _).trans
+      (by rw [← pow_mul]; exact pow_le_pow_right₀ (by norm_num) (hC k))
+  apply le_of_mul_le_mul_left _ (by positivity : (0 : ℝ) < 2^k)
+  calc
+    _ = weight h r k := by unfold weight h r; rw [mul_pow]; ring
+    _ ≤ _ := bound k
+    _ ≤ E * (2^k * 2^C) := mul_le_mul_of_nonneg_left ht' he0.le
+    _ = _ := by ring
+
+def Windows (a : ℕ → ℂ) (m : ℕ) (t : ℕ → ℕ) : Prop :=
   ∀ {E : Type} [NormedAddCommGroup E] [NormedSpace ℂ E] [FiniteDimensional ℂ E]
     (L : E →ₗ[ℂ] ℂ[X]) (K : Set E), IsCompact K → (∀ v ∈ K, L v ≠ 0) →
     ∃ R : ℕ, ∀ (B : ℝ) (N : ℕ), ∃ M : ℕ, ∀ v ∈ K,
-      ∃ k ∈ Finset.Icc N M, B < ‖quotient a m (L v) k‖ * (R : ℝ)^k
+      ∃ k ∈ Finset.Icc N M, t k = t (k+1) ∧ B < ‖quotient a m (L v) k‖ * (R : ℝ)^k
 
-theorem windows_iff (a : ℕ → ℂ) (m : ℕ) :
-    Windows a m ↔ ∀ P : ℂ[X], P ≠ 0 → ¬ EntireSeq (quotient a m P) := by
+theorem windows_iff (hpiv : Pivot a m) (ha : EntireSeq a) {t : ℕ → ℕ} (ht : Thin t) :
+    Windows a m t ↔ ∀ P : ℂ[X], P ≠ 0 → ¬ EntireSeq (quotient a m P) := by
   constructor
   · intro hw P hp he
     let L : ℂ →ₗ[ℂ] ℂ[X] := LinearMap.toSpanSingleton ℂ ℂ[X] P
@@ -2115,17 +2237,18 @@ theorem windows_iff (a : ℕ → ℂ) (m : ℕ) :
       forall_eq,hL] using hp)
     obtain ⟨B,hB⟩ := (entire_iff _).mp he R
     obtain ⟨M,hM⟩ := hR B 0
-    obtain ⟨k,_,hk⟩ := hM 1 rfl
+    obtain ⟨k,_,_,hk⟩ := hM 1 rfl
     rw [hL] at hk
     exact (hB k).not_gt hk
   intro he E _ _ _ L K hK hL
-  obtain ⟨R,hR⟩ := common_radius a m L
+  obtain ⟨r,hr⟩ := common_radius a m L
+  let R := 2*(r+1)
   refine ⟨R,fun B N => ?_⟩
   let w := fun k (v : E) => ‖quotient a m (L v) k‖ * (R : ℝ)^k
-  let O := fun k => {v : E | N ≤ k ∧ B < w k v}
+  let O := fun k => {v : E | (N ≤ k ∧ t k = t (k+1)) ∧ B < w k v}
   have ho : ∀ k, IsOpen (O k) := by
     intro k
-    by_cases hk : N ≤ k
+    by_cases hk : N ≤ k ∧ t k = t (k+1)
     · simp only [O,hk,true_and]
       exact isOpen_lt continuous_const
         (((row a m k).comp L).continuous_of_finiteDimensional.norm.mul continuous_const)
@@ -2135,21 +2258,26 @@ theorem windows_iff (a : ℕ → ℂ) (m : ℕ) :
     rw [Set.mem_iUnion]
     by_contra h
     apply he _ (hL v hv)
-    apply (hR v).mp
+    apply (hr v).mp
+    apply down L (Nat.le_succ r)
+    apply sparse_recovery hpiv ha (L v) ht (Nat.succ_pos r)
     obtain ⟨C,hC⟩ := ((Finset.range N).finite_toSet.image (fun k => w k v)).bddAbove
-    refine ⟨max B C,fun k => ?_⟩
+    refine ⟨max B C,fun k heq => ?_⟩
+    have hw : Charge.weight (quotient a m (L v)) (2 * ((r+1 : ℕ) : ℝ)) k = w k v := by
+      simp only [Charge.weight,w,R,Nat.cast_mul,Nat.cast_ofNat]
+    rw [hw]
     rcases lt_or_ge k N with hk|hk
     · exact (hC ⟨k,Finset.mem_range.mpr hk,rfl⟩).trans (le_max_right _ _)
-    exact le_max_of_le_left (le_of_not_gt fun hlt => h ⟨k,hk,hlt⟩)
+    exact le_max_of_le_left (le_of_not_gt fun hlt => h ⟨k,⟨hk,heq⟩,hlt⟩)
   obtain ⟨S,hS⟩ := hK.elim_finite_subcover O ho hc
   refine ⟨S.sup id,fun v hv => ?_⟩
   obtain ⟨k,hk⟩ := Set.mem_iUnion.mp (hS hv)
   obtain ⟨hs,hw⟩ := Set.mem_iUnion.mp hk
-  exact ⟨k,Finset.mem_Icc.mpr ⟨hw.1,Finset.le_sup (f := id) hs⟩,hw.2⟩
+  exact ⟨k,Finset.mem_Icc.mpr ⟨hw.1.1,Finset.le_sup (f := id) hs⟩,hw.1.2,hw.2⟩
 
 def GapWindows : Prop :=
   ∀ {n : ℕ → ℕ}, Gaps n → ∀ {a : ℕ → ℂ}, EntireSeq a →
-    (∀ j, a j ≠ 0 ↔ j ∈ Set.range n) → Windows a (n 0)
+    (∀ j, a j ≠ 0 ↔ j ∈ Set.range n) → ∀ {t : ℕ → ℕ}, Thin t → Windows a (n 0) t
 
 theorem main_iff_windows : Main517 ↔ GapWindows := by
   rw [main_iff_noRelation]
@@ -2161,13 +2289,14 @@ theorem main_iff_windows : Main517 ↔ GapWindows := by
     obtain ⟨k,rfl⟩ := (hb _).mp h
     exact hi.not_ge (hn.1.monotone (Nat.zero_le k))
   constructor
-  · intro H n hn b he hb
-    rw [windows_iff]
+  · intro H n hn b he hb t ht
+    rw [windows_iff (pivot hn hb) he ht]
     intro P hp hh
     exact H hn he hb hp hh ((relation_iff_quotient (pivot hn hb) P _).mpr rfl)
   intro H n hn b he hb P hp h hh hr
   rw [(relation_iff_quotient (pivot hn hb) P h).mp hr] at hh
-  exact (windows_iff _ _).mp (H hn he hb) P hp hh
+  have ht : Thin (fun _ => 0) := ⟨monotone_const,fun L => ⟨0,fun k => by simp⟩⟩
+  exact (windows_iff (pivot hn hb) he ht).mp (H hn he hb ht) P hp hh
 
 end Spine
 
@@ -2177,6 +2306,7 @@ end Spine
 #print axioms FabryTransfer.Spine.common_radius
 #print axioms FabryTransfer.Spine.windows_iff
 #print axioms FabryTransfer.Spine.main_iff_windows
+#print axioms FabryTransfer.Spine.sparse_recovery
 end FabryTransfer
 #print axioms FabryTransfer.Charge.strip_identity
 #print axioms FabryTransfer.Charge.unique_charge
