@@ -2030,7 +2030,7 @@ theorem relation_iff_quotient (hp : Pivot a m) (P : ℂ[X]) (h : ℕ → ℂ) :
   unfold Conv
   refine Finset.sum_congr rfl fun i hi => ?_
   have := mem_range.mp hi
-  rw [hp.2 i (by omega),zero_mul,zero_mul,zero_mul]
+  simp only [hp.2 i (by omega),zero_mul]
 
 /-- Exact all-row criterion, including a possible zero at the origin. -/
 theorem finite_iff (hp : Pivot a m) {F : ℂ → ℂ}
@@ -2057,11 +2057,126 @@ theorem entire_iff (h : ℕ → ℂ) :
     _ = ‖h k‖ * (R : ℝ)^k * (‖z‖ / R)^k := by rw [div_pow]; field_simp
     _ ≤ _ := mul_le_mul_of_nonneg_right (hB k) (by positivity)
 
+
+variable {V : Type} [NormedAddCommGroup V] [NormedSpace ℂ V] [FiniteDimensional ℂ V]
+
+noncomputable def boundedRows (a : ℕ → ℂ) (m : ℕ) (L : V →ₗ[ℂ] ℂ[X]) (R : ℕ) :
+    Submodule ℂ V where
+  carrier := {v | ∃ B : ℝ, ∀ k, ‖quotient a m (L v) k‖ * (R : ℝ)^k ≤ B}
+  zero_mem' := ⟨0,fun k => by simp [quotient]⟩
+  add_mem' := by
+    rintro x y ⟨B,hB⟩ ⟨C,hC⟩
+    refine ⟨B+C,fun k => ?_⟩
+    simp only [quotient,map_add]
+    exact (mul_le_mul_of_nonneg_right (norm_add_le _ _) (by positivity : 0 ≤ (R : ℝ)^k)).trans
+      (by rw [add_mul]; exact add_le_add (hB k) (hC k))
+  smul_mem' := by
+    rintro c x ⟨B,hB⟩
+    refine ⟨‖c‖ * B,fun k => ?_⟩
+    simp only [quotient,map_smul,norm_smul,mul_assoc]
+    exact mul_le_mul_of_nonneg_left (hB k) (norm_nonneg c)
+
+private theorem down (L : V →ₗ[ℂ] ℂ[X]) {r s : ℕ} (hrs : r ≤ s) :
+    boundedRows a m L s ≤ boundedRows a m L r := by
+  rintro v ⟨B,hB⟩
+  exact ⟨B,fun k => (mul_le_mul_of_nonneg_left
+    (pow_le_pow_left₀ (by positivity : 0 ≤ (r : ℝ)) (by exact_mod_cast hrs : (r : ℝ) ≤ s) k)
+    (norm_nonneg _)).trans (hB k)⟩
+
+/-- One integer radius detects the entire quotient subspace exactly. -/
+theorem common_radius (a : ℕ → ℂ) (m : ℕ) (L : V →ₗ[ℂ] ℂ[X]) :
+    ∃ R : ℕ, ∀ v, v ∈ boundedRows a m L R ↔ EntireSeq (quotient a m (L v)) := by
+  classical
+  let U := boundedRows a m L
+  have hex : ∃ d, ∃ r, Module.finrank ℂ (U r) = d := ⟨_,0,rfl⟩
+  obtain ⟨R,hR⟩ := Nat.find_spec hex
+  refine ⟨R,fun v => ?_⟩
+  rw [entire_iff]
+  refine ⟨fun hv s => ?_,fun h => h R⟩
+  have he : U (max R s) = U R := by
+    apply Submodule.eq_of_le_of_finrank_le (down L (le_max_left _ _))
+    rw [hR]
+    exact Nat.find_min' hex ⟨max R s,rfl⟩
+  exact down L (le_max_right R s) (show v ∈ U (max R s) by rwa [he])
+
+def Windows (a : ℕ → ℂ) (m : ℕ) : Prop :=
+  ∀ {E : Type} [NormedAddCommGroup E] [NormedSpace ℂ E] [FiniteDimensional ℂ E]
+    (L : E →ₗ[ℂ] ℂ[X]) (K : Set E), IsCompact K → (∀ v ∈ K, L v ≠ 0) →
+    ∃ R : ℕ, ∀ (B : ℝ) (N : ℕ), ∃ M : ℕ, ∀ v ∈ K,
+      ∃ k ∈ Finset.Icc N M, B < ‖quotient a m (L v) k‖ * (R : ℝ)^k
+
+theorem windows_iff (a : ℕ → ℂ) (m : ℕ) :
+    Windows a m ↔ ∀ P : ℂ[X], P ≠ 0 → ¬ EntireSeq (quotient a m P) := by
+  constructor
+  · intro hw P hp he
+    let L : ℂ →ₗ[ℂ] ℂ[X] := LinearMap.toSpanSingleton ℂ ℂ[X] P
+    have hL : L 1 = P := by simp [L]
+    obtain ⟨R,hR⟩ := hw L {1} isCompact_singleton (by simpa only [Set.mem_singleton_iff,
+      forall_eq,hL] using hp)
+    obtain ⟨B,hB⟩ := (entire_iff _).mp he R
+    obtain ⟨M,hM⟩ := hR B 0
+    obtain ⟨k,_,hk⟩ := hM 1 rfl
+    rw [hL] at hk
+    exact (hB k).not_gt hk
+  intro he E _ _ _ L K hK hL
+  obtain ⟨R,hR⟩ := common_radius a m L
+  refine ⟨R,fun B N => ?_⟩
+  let w := fun k (v : E) => ‖quotient a m (L v) k‖ * (R : ℝ)^k
+  let O := fun k => {v : E | N ≤ k ∧ B < w k v}
+  have ho : ∀ k, IsOpen (O k) := by
+    intro k
+    by_cases hk : N ≤ k
+    · simp only [O,hk,true_and]
+      exact isOpen_lt continuous_const
+        (((row a m k).comp L).continuous_of_finiteDimensional.norm.mul continuous_const)
+    simp [O,hk]
+  have hc : K ⊆ ⋃ k, O k := by
+    intro v hv
+    rw [Set.mem_iUnion]
+    by_contra h
+    apply he _ (hL v hv)
+    apply (hR v).mp
+    obtain ⟨C,hC⟩ := ((Finset.range N).finite_toSet.image (fun k => w k v)).bddAbove
+    refine ⟨max B C,fun k => ?_⟩
+    rcases lt_or_ge k N with hk|hk
+    · exact (hC ⟨k,Finset.mem_range.mpr hk,rfl⟩).trans (le_max_right _ _)
+    exact le_max_of_le_left (le_of_not_gt fun hlt => h ⟨k,hk,hlt⟩)
+  obtain ⟨S,hS⟩ := hK.elim_finite_subcover O ho hc
+  refine ⟨S.sup id,fun v hv => ?_⟩
+  obtain ⟨k,hk⟩ := Set.mem_iUnion.mp (hS hv)
+  obtain ⟨hs,hw⟩ := Set.mem_iUnion.mp hk
+  exact ⟨k,Finset.mem_Icc.mpr ⟨hw.1,Finset.le_sup (f := id) hs⟩,hw.2⟩
+
+def GapWindows : Prop :=
+  ∀ {n : ℕ → ℕ}, Gaps n → ∀ {a : ℕ → ℂ}, EntireSeq a →
+    (∀ j, a j ≠ 0 ↔ j ∈ Set.range n) → Windows a (n 0)
+
+theorem main_iff_windows : Main517 ↔ GapWindows := by
+  rw [main_iff_noRelation]
+  have pivot : ∀ {n : ℕ → ℕ}, Gaps n → ∀ {a : ℕ → ℂ},
+      (∀ j, a j ≠ 0 ↔ j ∈ Set.range n) → Pivot a (n 0) := by
+    intro n hn b hb
+    refine ⟨(hb _).mpr ⟨0,rfl⟩,fun i hi => ?_⟩
+    by_contra h
+    obtain ⟨k,rfl⟩ := (hb _).mp h
+    exact hi.not_ge (hn.1.monotone (Nat.zero_le k))
+  constructor
+  · intro H n hn b he hb
+    rw [windows_iff]
+    intro P hp hh
+    exact H hn he hb hp hh ((relation_iff_quotient (pivot hn hb) P _).mpr rfl)
+  intro H n hn b he hb P hp h hh hr
+  rw [(relation_iff_quotient (pivot hn hb) P h).mp hr] at hh
+  exact (windows_iff _ _).mp (H hn he hb) P hp hh
+
 end Spine
 
 #print axioms FabryTransfer.Spine.relation_iff_quotient
 #print axioms FabryTransfer.Spine.finite_iff
 #print axioms FabryTransfer.Spine.entire_iff
+#print axioms FabryTransfer.Spine.common_radius
+#print axioms FabryTransfer.Spine.windows_iff
+#print axioms FabryTransfer.Spine.main_iff_windows
 end FabryTransfer
 #print axioms FabryTransfer.Charge.strip_identity
 #print axioms FabryTransfer.Charge.unique_charge
