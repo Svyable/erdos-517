@@ -3124,8 +3124,9 @@ theorem exp_density (hr : Relation517 a P h) (hd : P.natDegree < T)
     intro d _ h
     have hd' : T ≤ d := le_of_not_gt (mt Finset.mem_range.mpr h)
     exact ⟨coeff_eq_zero_of_natDegree_lt (hd.trans_le hd'),ht.2.2 d hd'⟩)
-  have hu := (Finset.card_le_card (Finset.inter_subset_left
-    ((S ×ˢ range T).image fun p => p.1+p.2) (range N))).trans Finset.card_image_le
+  have hs : (((S ×ˢ range T).image fun p => p.1+p.2) ∩ range N) ⊆
+      ((S ×ˢ range T).image fun p => p.1+p.2) := Finset.inter_subset_left
+  have hu := (Finset.card_le_card hs).trans Finset.card_image_le
   rw [Finset.card_product,Finset.card_range] at hu
   change N < m + S.card + (((S ×ˢ range T).image fun p => p.1+p.2) ∩ range N).card at hl
   change N ≤ m + S.card * (T+1)
@@ -3162,6 +3163,71 @@ theorem exclude_exp_tail {n : ℕ → ℕ} (hn : Gaps n)
 
 
 
+
+/-- Prescribe which side is occupied at every positive index. -/
+noncomputable def weave (c b₀ : ℂ) (p : ℕ → Prop) [DecidablePred p] (j : ℕ) : ℂ :=
+  if j = 0 then 1 else if p j then
+    -(∑ i ∈ (range j).attach, weave c b₀ p i.val * expCoeff c b₀ (j-i.val)) / c
+  else 0
+termination_by j
+decreasing_by exact Finset.mem_range.mp i.property
+
+theorem sharp (hc : c ≠ 0) (hb : b₀ ≠ 0) (p : ℕ → Prop) :
+    ∃ a : ℕ → ℂ, a 0 = 1 ∧ ∀ j, 0 < j →
+      (a j ≠ 0 ↔ p j) ∧ (Conv a (expCoeff c b₀) j ≠ 0 ↔ ¬ p j) := by
+  classical
+  let a := weave c b₀ p
+  let g := Conv a (expCoeff c b₀)
+  have h0 : a 0 = 1 := by unfold a; rw [weave,ite_eq_left rfl]
+  have hm : Spine.Pivot a 0 := ⟨by simp [h0],fun i hi => by omega⟩
+  have hz : ∀ j, 0 < j → (p j → g j = 0) ∧ (¬p j → a j = 0) := by
+    intro j hj
+    have ha : a j = if p j then -(∑ i ∈ range j, a i * expCoeff c b₀ (j-i)) / c else 0 := by
+      conv_lhs => unfold a; rw [weave,ite_eq_right hj.ne']
+      rw [← Finset.sum_attach (range j) (fun i => a i * expCoeff c b₀ (j-i))]
+    constructor
+    · intro h
+      unfold g Conv
+      rw [Finset.sum_range_succ,ha,ite_eq_left h,Nat.sub_self,
+        show expCoeff c b₀ 0 = c by simp [expCoeff,Charge.facInv],div_mul_cancel₀ _ hc,add_neg_cancel]
+    intro h
+    rw [ha,ite_eq_right h]
+  refine ⟨a,h0,?_⟩
+  intro j hj
+  have hne : a j ≠ 0 ∨ g j ≠ 0 := by
+    by_contra! h
+    let S := (range (j+1)).filter fun i => a i ≠ 0
+    let U := (range (j+1)).filter fun i => g i ≠ 0
+    have hu : j+1 < 0 + S.card + U.card := uncertainty hc hb hm (by omega : 0 < j+1)
+    have hi : S ∩ U ⊆ ({0} : Finset ℕ) := by
+      intro i hi
+      obtain ⟨ha,hg⟩ := Finset.mem_inter.mp hi
+      apply Finset.mem_singleton.mpr
+      by_contra hn
+      have hh := hz i (Nat.pos_of_ne_zero hn)
+      by_cases hp : p i
+      · exact (Finset.mem_filter.mp hg).2 (hh.1 hp)
+      exact (Finset.mem_filter.mp ha).2 (hh.2 hp)
+    have hv : S ∪ U ⊆ range j := by
+      intro i hi
+      apply Finset.mem_range.mpr
+      rcases Finset.mem_union.mp hi with hs|hs
+      · obtain ⟨hi,hne⟩ := Finset.mem_filter.mp hs
+        exact lt_of_le_of_ne (Nat.le_of_lt_succ (Finset.mem_range.mp hi))
+          (fun e => hne (e.symm ▸ h.1))
+      obtain ⟨hi,hne⟩ := Finset.mem_filter.mp hs
+      exact lt_of_le_of_ne (Nat.le_of_lt_succ (Finset.mem_range.mp hi))
+        (fun e => hne (e.symm ▸ h.2))
+    have h₁ := Finset.card_le_card hi
+    have h₂ := Finset.card_le_card hv
+    rw [Finset.card_singleton] at h₁
+    rw [Finset.card_range] at h₂
+    have := Finset.card_union_add_card_inter S U
+    omega
+  change (a j ≠ 0 ↔ p j) ∧ (g j ≠ 0 ↔ ¬p j)
+  have := hz j hj
+  tauto
+
 end Crossing
 
 #print axioms FabryTransfer.Crossing.turn_bound
@@ -3171,6 +3237,7 @@ end Crossing
 #print axioms FabryTransfer.Crossing.defect_cover
 #print axioms FabryTransfer.Crossing.exp_density
 #print axioms FabryTransfer.Crossing.exclude_exp_tail
+#print axioms FabryTransfer.Crossing.sharp
 end FabryTransfer
 #print axioms FabryTransfer.Charge.strip_identity
 #print axioms FabryTransfer.Charge.unique_charge
