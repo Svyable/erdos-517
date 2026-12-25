@@ -30,7 +30,7 @@ theorem position_rigidity {a : ℤ → K} {P B : ℕ → K}
     {s : ℕ → ℕ} {m d p i : ℕ}
     (hs : SupportEnumeration a s)
     (hr : CoefficientRecurrence a P B m d p)
-    (hp : 0 < p) (hBp : B p ≠ 0)
+    (hp : 0 < p)
     (hy : gap s (i+1) ≤ d) (hym : m < gap s (i+1))
     (hwide : m+d < gap s i + gap s (i+1))
     (hblank : p < gap s (i+2)) :
@@ -217,8 +217,8 @@ theorem badTriple_count {a : ℤ → K} {P B : ℕ → K}
     simp only [mem_coe,badTriples,mem_filter,badTriple] at hk hl
     have hym : m < gap s (3*k+1) := by omega
     have hyl : m < gap s (3*l+1) := by omega
-    have h1 := position_rigidity hs hr hp hBp hk.2.2.1 hym hk.2.2.2.2.1 hk.2.2.2.2.2
-    have h2 := position_rigidity hs hr hp hBp hl.2.2.1 hyl hl.2.2.2.2.1 hl.2.2.2.2.2
+    have h1 := position_rigidity hs hr hp hk.2.2.1 hym hk.2.2.2.2.1 hk.2.2.2.2.2
+    have h2 := position_rigidity hs hr hp hl.2.2.1 hyl hl.2.2.2.2.1 hl.2.2.2.2.2
     dsimp [f] at he
     rw [←he] at h2
     have hpos := position_unique hBp h1.1 h1.2 h2.2
@@ -309,9 +309,17 @@ theorem finite_span_bound {a : ℤ → K} {P B : ℕ → K}
         (D+1)*tripleExcess s d k) := by
     apply sum_le_sum
     intro k _
-    simpa only [T,D,M,badTriple,tripleExcess] using
-      (triple_tariff (x:=gap s (3*k)) (y:=gap s (3*k+1))
-        (z:=gap s (3*k+2)) hM)
+    have ht := triple_tariff (x:=gap s (3*k)) (y:=gap s (3*k+1))
+        (z:=gap s (3*k+2)) hM
+    by_cases hb : badTriple s m d p k
+    · rw [ite_eq_left hb]
+      unfold badTriple at hb
+      rw [ite_eq_left hb] at ht
+      exact ht
+    · rw [ite_eq_right hb]
+      unfold badTriple at hb
+      rw [ite_eq_right hb] at ht
+      exact ht
   have hbad : (∑ k ∈ range L, (if badTriple s m d p k then 1 else 0 : ℕ)) =
       (badTriples s m d p L).card := by
     rw [badTriples,card_filter]
@@ -322,6 +330,7 @@ theorem finite_span_bound {a : ℤ → K} {P B : ℕ → K}
         (D+1)*(∑ k ∈ range L, tripleExcess s d k) := by
     rw [sum_add_distrib,sum_add_distrib,←mul_sum,←mul_sum,hbad,
       sum_const,card_range,nsmul_eq_mul]
+    simp
   rw [hrhs] at hsum
   have hE : (∑ k ∈ range L,tripleExcess s d k) ≤ m := by
     rw [triple_excess_sum]
