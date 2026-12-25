@@ -366,4 +366,64 @@ theorem finite_section_witness {a : ℤ → K} {P B : ℕ → K}
 #print axioms finite_span_bound
 #print axioms finite_section_witness
 
+
+/-- Arithmetic transport of the actual blank-start budget, independently
+    of the analytic block-matrix identification in the older proof. -/
+theorem gap_budget_of_blank_count {a : ℤ → K} {s : ℕ → ℕ} {d m N : ℕ}
+    (hs : SupportEnumeration a s) (hd : 0<d)
+    (hcount : ∀ Z : Finset ℕ,
+      (∀ t ∈ Z, ∀ j < d, a ((t+j : ℕ) : ℤ)=0) → Z.card≤m) :
+    (∑ i ∈ range N, (gap s i-d))≤m := by
+  classical
+  let I : ℕ → Finset ℕ := fun i => Icc (s i+1) (s (i+1)-d)
+  let Z := (range N).biUnion I
+  have hcard (i : ℕ) : (I i).card=gap s i-d := by
+    simp only [I,Nat.card_Icc,gap]
+    omega
+  have hdisj : (↑(range N) : Set ℕ).PairwiseDisjoint I := by
+    intro i _ k _ hne
+    apply disjoint_left.mpr
+    intro t ht hu
+    simp only [I,mem_Icc] at ht hu
+    rcases lt_or_gt_of_ne hne with hik|hki
+    · have h := hs.1.monotone (show i+1≤k by omega)
+      omega
+    · have h := hs.1.monotone (show k+1≤i by omega)
+      omega
+  have hzcard : Z.card=∑ i ∈ range N,(gap s i-d) := by
+    dsimp [Z]
+    rw [card_biUnion hdisj]
+    exact sum_congr rfl (fun i _ => hcard i)
+  rw [←hzcard]
+  apply hcount
+  intro t ht j hj
+  obtain ⟨i,_,hi⟩ := mem_biUnion.mp ht
+  simp only [I,mem_Icc] at hi
+  by_contra h
+  obtain ⟨k,hk⟩ := (hs.2 _).mp h
+  have hlo : i < k := by
+    by_contra! hh
+    have := hs.1.monotone hh
+    omega
+  have hhi : k < i+1 := by
+    by_contra! hh
+    have := hs.1.monotone hh
+    omega
+  omega
+
+/-- Exact finite section as a direct consumer of the older blank-start
+    theorem's stated conclusion, rather than its sum-of-gaps paraphrase. -/
+theorem finite_span_of_blank_count {a : ℤ → K} {P B : ℕ → K}
+    {s : ℕ → ℕ} {m d p L : ℕ}
+    (hs : SupportEnumeration a s) (hr : CoefficientRecurrence a P B m d p)
+    (hp : 0<p) (hBp : B p≠0) (hM : max m p≤d)
+    (hcount : ∀ Z : Finset ℕ,
+      (∀ t ∈ Z, ∀ j < d, a ((t+j : ℕ) : ℤ)=0) → Z.card≤m) :
+    s (3*L) ≤ s 0+L*(2*d+max m p)+d*(d-max m p)+m :=
+  finite_span_bound hs hr hp hBp hM
+    (gap_budget_of_blank_count hs (by omega) hcount)
+
+#print axioms gap_budget_of_blank_count
+#print axioms finite_span_of_blank_count
+
 end Erdos517.BilateralPosition
