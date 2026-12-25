@@ -46,22 +46,24 @@ theorem position_rigidity {a : ℤ → K} {P B : ℕ → K}
   have h01 : s i < s (i+1) := hm (by omega)
   have h12 : s (i+1) < n := hm (by omega)
   have h23 : n < s (i+3) := hm (by omega)
+  change s (i+1) < s (i+2) at h12
+  change s (i+2) < s (i+3) at h23
   have hyEq : n = s (i+1) + y := by
-    dsimp [n,y,gap]
+    change s (i+2) = s (i+1) + (s (i+2)-s (i+1))
     omega
   have hW : s i + (m+d) < n := by
-    simp only [gap] at hwide
-    dsimp [n] at *
+    change m+d < (s (i+1)-s i)+(s (i+2)-s (i+1)) at hwide
+    change s i+(m+d)<s (i+2)
     omega
   have hNF : n+p < s (i+3) := by
-    simp only [gap] at hblank
-    dsimp [n] at *
+    change p < s (i+3)-s (i+2) at hblank
+    change s (i+2)+p<s (i+3)
     omega
   have hny : a ((n : ℤ) - (y : ℤ)) = a (s (i+1) : ℤ) := by
     congr 1
     omega
   have hypos : 0 < y := by
-    dsimp [y,gap]
+    change 0 < s (i+2)-s (i+1)
     omega
   have han : a (n : ℤ) ≠ 0 := (hs _).mpr ⟨i+2,rfl⟩
   have hav : a (s (i+1) : ℤ) ≠ 0 := (hs _).mpr ⟨i+1,rfl⟩
@@ -140,7 +142,9 @@ theorem position_rigidity {a : ℤ → K} {P B : ℕ → K}
   have hzero (j : ℕ) (hne1 : j ≠ p) (hne2 : j ≠ p+y) : f j = 0 := by
     dsimp [f]
     by_cases hjW : j ≤ m+d
-    · rw [prior2 j hjW hne1 hne2,mul_zero]
+    · have hz := prior2 j hjW hne1 hne2
+      push_cast at hz
+      rw [hz,mul_zero]
     · rw [hB j (by omega),hP j (by omega)]
       ring
   have hsum : (∑ j ∈ Icc 1 (m+d+p), f j) = f (p+y) + f p := by
@@ -156,12 +160,12 @@ theorem position_rigidity {a : ℤ → K} {P B : ℕ → K}
   rw [hsum] at h
   have heqP : f p = (B p - (n : K)*P p)*a n := by
     dsimp [f]
-    rw [show (((n+p : ℕ) : ℤ) - (p : ℤ)) = (n : ℤ) by omega]
+    rw [show (n : ℤ)+(p : ℤ)-(p : ℤ) = (n : ℤ) by omega]
     push_cast
     ring
   have heqPY : f (p+y) = B (p+y)*a (s (i+1) : ℤ) := by
     dsimp [f]
-    rw [hAPY,show (((n+p : ℕ) : ℤ) - ((p+y : ℕ) : ℤ)) = (s (i+1) : ℤ) by omega]
+    rw [hAPY,show (n : ℤ)+(p : ℤ)-((p : ℤ)+(y : ℤ)) = (s (i+1) : ℤ) by omega]
     ring
   rw [heqP,heqPY] at h
   have hz :
@@ -235,14 +239,14 @@ theorem triple_tariff {x y z m d p : ℕ} (hM : max m p ≤ d) :
     by_cases hlong : m+d<x+y ∧ p<z
     · have h : x≤d ∧ y≤d ∧ z≤d ∧ m+d<x+y ∧ p<z :=
         ⟨hreg.1,hreg.2.1,hreg.2.2,hlong.1,hlong.2⟩
-      rw [if_pos h,mul_one]
+      rw [ite_eq_left h,mul_one]
       omega
     · have h : ¬(x≤d ∧ y≤d ∧ z≤d ∧ m+d<x+y ∧ p<z) := by
         tauto
-      rw [if_neg h,mul_zero,add_zero]
+      rw [ite_eq_right h,mul_zero,add_zero]
       omega
   · have h : ¬(x≤d ∧ y≤d ∧ z≤d ∧ m+d<x+y ∧ p<z) := by tauto
-    rw [if_neg h,mul_zero,add_zero]
+    rw [ite_eq_right h,mul_zero,add_zero]
     let E := (x-d)+(y-d)+(z-d)
     have hE : 1 ≤ E := by dsimp [E]; omega
     have hspan : x+y+z ≤ 3*d+E := by dsimp [E]; omega
@@ -267,7 +271,8 @@ theorem triple_span_sum {s : ℕ → ℕ} (hs : Monotone s) (L : ℕ) :
       have h1 := hs (show 3*L ≤ 3*L+1 by omega)
       have h2 := hs (show 3*L+1 ≤ 3*L+2 by omega)
       have h3 := hs (show 3*L+2 ≤ 3*L+2+1 by omega)
-      rw [show 3*(L+1)=3*L+2+1 by omega]
+      rw [show 3*(L+1)=3*L+2+1 by omega,
+        show 3*L+1+1=3*L+2 by omega]
       omega
 
 theorem triple_excess_sum (s : ℕ → ℕ) (d L : ℕ) :
@@ -304,12 +309,20 @@ theorem finite_span_bound {a : ℤ → K} {P B : ℕ → K}
         (D+1)*tripleExcess s d k) := by
     apply sum_le_sum
     intro k _
-    exact triple_tariff hM
+    simpa only [T,D,M,badTriple,tripleExcess] using
+      (triple_tariff (x:=gap s (3*k)) (y:=gap s (3*k+1))
+        (z:=gap s (3*k+2)) hM)
   have hbad : (∑ k ∈ range L, (if badTriple s m d p k then 1 else 0 : ℕ)) =
       (badTriples s m d p L).card := by
     rw [badTriples,card_filter]
-  rw [sum_add_distrib,sum_add_distrib,←mul_sum,←mul_sum,hbad,
-    sum_const,card_range,nsmul_eq_mul] at hsum
+  have hrhs :
+      (∑ k ∈ range L, (T + D*(if badTriple s m d p k then 1 else 0) +
+        (D+1)*tripleExcess s d k)) =
+      L*T + D*(badTriples s m d p L).card +
+        (D+1)*(∑ k ∈ range L, tripleExcess s d k) := by
+    rw [sum_add_distrib,sum_add_distrib,←mul_sum,←mul_sum,hbad,
+      sum_const,card_range,nsmul_eq_mul]
+  rw [hrhs] at hsum
   have hE : (∑ k ∈ range L,tripleExcess s d k) ≤ m := by
     rw [triple_excess_sum]
     exact hblank
