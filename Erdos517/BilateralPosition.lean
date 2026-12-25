@@ -386,9 +386,9 @@ theorem gap_budget_of_blank_count {a : ℤ → K} {s : ℕ → ℕ} {d m N : ℕ
     intro t ht hu
     simp only [I,mem_Icc] at ht hu
     rcases lt_or_gt_of_ne hne with hik|hki
-    · have h := hs.1.monotone (show i+1≤k by omega)
+    · have h := hs.1.monotone (show i+1 ≤ k by omega)
       omega
-    · have h := hs.1.monotone (show k+1≤i by omega)
+    · have h := hs.1.monotone (show k+1 ≤ i by omega)
       omega
   have hzcard : Z.card=∑ i ∈ range N,(gap s i-d) := by
     dsimp [Z]
