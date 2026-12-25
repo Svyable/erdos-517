@@ -367,6 +367,7 @@ theorem finite_section_witness {a : ℤ → K} {P B : ℕ → K}
 #print axioms finite_section_witness
 
 
+omit [CharZero K] in
 /-- Arithmetic transport of the actual blank-start budget, independently
     of the analytic block-matrix identification in the older proof. -/
 theorem gap_budget_of_blank_count {a : ℤ → K} {s : ℕ → ℕ} {d m N : ℕ}
