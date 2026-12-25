@@ -38,6 +38,6 @@ jobs:
           lake exe cache get
           mkdir -p .lake/build/lib/lean/Erdos517
           lake env lean -DwarningAsError=true --root=. -o .lake/build/lib/lean/Erdos517/BilateralPosition.olean Erdos517/BilateralPosition.lean | tee audit.txt
-          test "$(grep -Ec 'depends on axioms|does not depend on any axioms' audit.txt)" = 8
+          test "$(grep -Ec 'depends on axioms|does not depend on any axioms' audit.txt)" = 10
           if grep -E 'depends on axioms' audit.txt | grep -vE '\[(propext|Classical\.choice|Quot\.sound)(, (propext|Classical\.choice|Quot\.sound))*\]'; then exit 1; fi
           lake env leanchecker Erdos517.BilateralPosition
