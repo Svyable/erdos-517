@@ -372,8 +372,8 @@ theorem finite_section_witness {a : ℤ → K} {P B : ℕ → K}
 theorem gap_budget_of_blank_count {a : ℤ → K} {s : ℕ → ℕ} {d m N : ℕ}
     (hs : SupportEnumeration a s) (hd : 0<d)
     (hcount : ∀ Z : Finset ℕ,
-      (∀ t ∈ Z, ∀ j < d, a ((t+j : ℕ) : ℤ)=0) → Z.card≤m) :
-    (∑ i ∈ range N, (gap s i-d))≤m := by
+      (∀ t ∈ Z, ∀ j : ℕ, j < d → a ((t+j : ℕ) : ℤ) = 0) → Z.card ≤ m) :
+    (∑ i ∈ range N, (gap s i-d)) ≤ m := by
   classical
   let I : ℕ → Finset ℕ := fun i => Icc (s i+1) (s (i+1)-d)
   let Z := (range N).biUnion I
@@ -418,7 +418,7 @@ theorem finite_span_of_blank_count {a : ℤ → K} {P B : ℕ → K}
     (hs : SupportEnumeration a s) (hr : CoefficientRecurrence a P B m d p)
     (hp : 0<p) (hBp : B p≠0) (hM : max m p≤d)
     (hcount : ∀ Z : Finset ℕ,
-      (∀ t ∈ Z, ∀ j < d, a ((t+j : ℕ) : ℤ)=0) → Z.card≤m) :
+      (∀ t ∈ Z, ∀ j : ℕ, j < d → a ((t+j : ℕ) : ℤ) = 0) → Z.card ≤ m) :
     s (3*L) ≤ s 0+L*(2*d+max m p)+d*(d-max m p)+m :=
   finite_span_bound hs hr hp hBp hM
     (gap_budget_of_blank_count hs (by omega) hcount)
