@@ -316,7 +316,7 @@ theorem finite_span_bound {a : ℤ → K} {P B : ℕ → K}
   have hpay1 := Nat.mul_le_mul_left D hcount
   have hpay2 := Nat.mul_le_mul_left (D+1) hE
   have hcost : D*(d-m)+(D+1)*m=d*D+m := by
-    rw [Nat.add_mul,one_mul,← Nat.mul_add, Nat.sub_add_cancel hm]
+    rw [Nat.add_mul,one_mul,← add_assoc,← Nat.mul_add, Nat.sub_add_cancel hm]
     ring
   have hspan := triple_span_sum hs.1.monotone L
   have h0 := hs.1.monotone (show 0≤3*L by omega)
