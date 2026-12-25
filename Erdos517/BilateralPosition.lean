@@ -184,4 +184,164 @@ theorem position_unique {P B : ℕ → K} {p y n n' : ℕ}
   have hcast : (n:K)=(n':K) := sub_eq_zero.mp ((mul_eq_zero.mp he).resolve_right hc)
   exact_mod_cast hcast
 
+
+/-- The disjoint triples capture exactly the long-gap obstruction.
+    No analytic density theorem is used in this finite count. -/
+def badTriple (s : ℕ → ℕ) (m d p k : ℕ) : Prop :=
+  gap s (3*k) ≤ d ∧ gap s (3*k+1) ≤ d ∧ gap s (3*k+2) ≤ d ∧
+    m+d < gap s (3*k)+gap s (3*k+1) ∧ p < gap s (3*k+2)
+
+noncomputable def badTriples (s : ℕ → ℕ) (m d p L : ℕ) : Finset ℕ := by
+  classical
+  exact (range L).filter (badTriple s m d p)
+
+theorem badTriple_count {a : ℤ → K} {P B : ℕ → K}
+    {s : ℕ → ℕ} {m d p L : ℕ}
+    (hs : SupportEnumeration a s) (hr : CoefficientRecurrence a P B m d p)
+    (hp : 0<p) (hBp : B p ≠ 0) :
+    (badTriples s m d p L).card ≤ d-m := by
+  classical
+  let f : ℕ → ℕ := fun k => gap s (3*k+1)
+  have hmaps : Set.MapsTo f ↑(badTriples s m d p L) ↑(Icc (m+1) d) := by
+    intro k hk
+    simp only [mem_coe,badTriples,mem_filter,badTriple] at hk
+    apply mem_Icc.mpr
+    dsimp [f]
+    omega
+  have hinj : Set.InjOn f ↑(badTriples s m d p L) := by
+    intro k hk l hl he
+    simp only [mem_coe,badTriples,mem_filter,badTriple] at hk hl
+    have hym : m < gap s (3*k+1) := by omega
+    have hyl : m < gap s (3*l+1) := by omega
+    have h1 := position_rigidity hs hr hp hBp hk.2.2.1 hym hk.2.2.2.2.1 hk.2.2.2.2.2
+    have h2 := position_rigidity hs hr hp hBp hl.2.2.1 hyl hl.2.2.2.2.1 hl.2.2.2.2.2
+    dsimp [f] at he
+    rw [←he] at h2
+    have hpos := position_unique hBp h1.1 h1.2 h2.2
+    have hidx : 3*k+2 = 3*l+2 := hs.1.injective hpos
+    omega
+  have h := Finset.card_le_card_of_injOn f hmaps hinj
+  simpa using h
+
+/-- One triple pays the baseline, plus a bounded position exception or
+    the exact positive excess beyond the spectral maximum gap. -/
+theorem triple_tariff {x y z m d p : ℕ} (hM : max m p ≤ d) :
+    x+y+z ≤ (2*d+max m p) +
+      (d-max m p)*(if x≤d ∧ y≤d ∧ z≤d ∧ m+d<x+y ∧ p<z then 1 else 0) +
+      (d-max m p+1)*((x-d)+(y-d)+(z-d)) := by
+  by_cases hreg : x≤d ∧ y≤d ∧ z≤d
+  · have he : (x-d)+(y-d)+(z-d)=0 := by omega
+    rw [he,mul_zero,add_zero]
+    by_cases hlong : m+d<x+y ∧ p<z
+    · have h : x≤d ∧ y≤d ∧ z≤d ∧ m+d<x+y ∧ p<z :=
+        ⟨hreg.1,hreg.2.1,hreg.2.2,hlong.1,hlong.2⟩
+      rw [if_pos h,mul_one]
+      omega
+    · have h : ¬(x≤d ∧ y≤d ∧ z≤d ∧ m+d<x+y ∧ p<z) := by
+        tauto
+      rw [if_neg h,mul_zero,add_zero]
+      omega
+  · have h : ¬(x≤d ∧ y≤d ∧ z≤d ∧ m+d<x+y ∧ p<z) := by tauto
+    rw [if_neg h,mul_zero,add_zero]
+    let E := (x-d)+(y-d)+(z-d)
+    have hE : 1 ≤ E := by dsimp [E]; omega
+    have hspan : x+y+z ≤ 3*d+E := by dsimp [E]; omega
+    have hpay : d-max m p ≤ (d-max m p)*E := by
+      simpa using Nat.mul_le_mul_left (d-max m p) hE
+    change x+y+z ≤ (2*d+max m p)+(d-max m p+1)*E
+    rw [Nat.add_mul,one_mul]
+    omega
+
+def tripleExcess (s : ℕ → ℕ) (d k : ℕ) : ℕ :=
+  (gap s (3*k)-d)+(gap s (3*k+1)-d)+(gap s (3*k+2)-d)
+
+theorem triple_span_sum {s : ℕ → ℕ} (hs : Monotone s) (L : ℕ) :
+    (∑ k ∈ range L, (gap s (3*k)+gap s (3*k+1)+gap s (3*k+2))) =
+      s (3*L)-s 0 := by
+  induction L with
+  | zero => simp
+  | succ L ih =>
+      rw [sum_range_succ,ih]
+      simp only [gap]
+      have h0 := hs (show 0 ≤ 3*L by omega)
+      have h1 := hs (show 3*L ≤ 3*L+1 by omega)
+      have h2 := hs (show 3*L+1 ≤ 3*L+2 by omega)
+      have h3 := hs (show 3*L+2 ≤ 3*L+2+1 by omega)
+      rw [show 3*(L+1)=3*L+2+1 by omega]
+      omega
+
+theorem triple_excess_sum (s : ℕ → ℕ) (d L : ℕ) :
+    (∑ k ∈ range L, tripleExcess s d k) =
+      ∑ j ∈ range (3*L), (gap s j-d) := by
+  induction L with
+  | zero => simp
+  | succ L ih =>
+      rw [sum_range_succ,ih,show 3*(L+1)=3*L+2+1 by omega]
+      rw [sum_range_succ,sum_range_succ,sum_range_succ]
+      simp only [tripleExcess]
+      omega
+
+/-- Explicit finite quantitative refinement, conditional exactly on the
+    spectral blank-window budget supplied by the older block theorem's
+    written Taylor transport.  The entire-function transport is not assumed
+    certified by this algebraic declaration. -/
+theorem finite_span_bound {a : ℤ → K} {P B : ℕ → K}
+    {s : ℕ → ℕ} {m d p L : ℕ}
+    (hs : SupportEnumeration a s) (hr : CoefficientRecurrence a P B m d p)
+    (hp : 0<p) (hBp : B p ≠ 0) (hM : max m p ≤ d)
+    (hblank : (∑ j ∈ range (3*L), (gap s j-d)) ≤ m) :
+    s (3*L) ≤ s 0+L*(2*d+max m p)+d*(d-max m p)+m := by
+  classical
+  let M := max m p
+  let T := 2*d+M
+  let D := d-M
+  have hD : M+D=d := by dsimp [M,D]; omega
+  have hm : m ≤ d := by omega
+  have hcount := badTriple_count (L:=L) hs hr hp hBp
+  have hsum : (∑ k ∈ range L,
+        (gap s (3*k)+gap s (3*k+1)+gap s (3*k+2))) ≤
+      ∑ k ∈ range L, (T + D*(if badTriple s m d p k then 1 else 0) +
+        (D+1)*tripleExcess s d k) := by
+    apply sum_le_sum
+    intro k _
+    exact triple_tariff hM
+  have hbad : (∑ k ∈ range L, (if badTriple s m d p k then 1 else 0 : ℕ)) =
+      (badTriples s m d p L).card := by
+    rw [badTriples,card_filter]
+  rw [sum_add_distrib,sum_add_distrib,←mul_sum,←mul_sum,hbad,
+    sum_const,card_range,nsmul_eq_mul] at hsum
+  have hE : (∑ k ∈ range L,tripleExcess s d k) ≤ m := by
+    rw [triple_excess_sum]
+    exact hblank
+  have hpay1 := Nat.mul_le_mul_left D hcount
+  have hpay2 := Nat.mul_le_mul_left (D+1) hE
+  have hcost : D*(d-m)+(D+1)*m=d*D+m := by
+    rw [Nat.add_mul,one_mul,← Nat.mul_add, Nat.sub_add_cancel hm]
+    ring
+  have hspan := triple_span_sum hs.1.monotone L
+  have h0 := hs.1.monotone (show 0≤3*L by omega)
+  dsimp [T,D,M] at *
+  omega
+
+/-- Every three recovered steps which fit in the displayed finite budget
+    are actual support points.  This is the explicit finite-density witness. -/
+theorem finite_section_witness {a : ℤ → K} {P B : ℕ → K}
+    {s : ℕ → ℕ} {m d p L N : ℕ}
+    (hs : SupportEnumeration a s) (hr : CoefficientRecurrence a P B m d p)
+    (hp : 0<p) (hBp : B p ≠ 0) (hM : max m p ≤ d)
+    (hblank : (∑ j ∈ range (3*L), (gap s j-d)) ≤ m)
+    (hN : s 0+L*(2*d+max m p)+d*(d-max m p)+m ≤ N) :
+    ∀ i ≤ 3*L, s i ≤ N := by
+  intro i hi
+  exact (hs.1.monotone hi).trans ((finite_span_bound hs hr hp hBp hM hblank).trans hN)
+
+#print axioms position_rigidity
+#print axioms position_unique
+#print axioms badTriple_count
+#print axioms triple_tariff
+#print axioms triple_span_sum
+#print axioms triple_excess_sum
+#print axioms finite_span_bound
+#print axioms finite_section_witness
+
 end Erdos517.BilateralPosition
